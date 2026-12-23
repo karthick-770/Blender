@@ -33,7 +33,7 @@ def lin(h):
 
 
 CREAM, CREAM_TIP = lin("EAB08A"), lin("FFE3CF")
-TAN, TAN_TIP = lin("7C3C20"), lin("D88C5C")
+TAN, TAN_TIP = lin("7A4328"), lin("D29768")
 BROWN, BROWN_TIP = lin("27150D"), lin("74452D")
 PAW, PAW_TIP = lin("331D15"), lin("5C3B2B")
 
@@ -515,8 +515,8 @@ def core_colors(P, jitter=0.0):
     h_tip = headness(P, jitter + 0.9)[:, None]                              # tips stay light over darker roots
     low = 1 - smooth01(0.2, 6.6, neck_height(P) + jitter)                           # tan ring above the neckline
     back = smooth01(-4.2, 1.0, q[:, 1])
-    jaw = 0.62 * (1 - smooth01(-4.4, -0.6, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
-    t = np.maximum(low * (0.55 + 0.65 * back) + 0.30 * smooth01(0, 4, q[:, 1]), jaw)
+    jaw = 0.85 * (1 - smooth01(-4.4, -0.6, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
+    t = np.maximum(low * (0.55 + 0.65 * back) + 0.42 * smooth01(0, 4, q[:, 1]), jaw)
     t = np.clip(t, 0, 1)[:, None]
     root = CREAM * (1 - t) + TAN * t
     tip = CREAM_TIP * (1 - t) + TAN_TIP * t
