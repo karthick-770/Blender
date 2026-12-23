@@ -32,7 +32,7 @@ def lin(h):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
-CREAM, CREAM_TIP = lin("DEAD88"), lin("FCDABD")
+CREAM, CREAM_TIP = lin("E1B08E"), lin("FEDCC4")
 TAN, TAN_TIP = lin("80503A"), lin("C48F6C")
 BROWN, BROWN_TIP = lin("26150E"), lin("835338")
 PAW, PAW_TIP = lin("38221A"), lin("66432F")
@@ -108,16 +108,16 @@ def SUB(a, b, k):
 def head_local(q):
     d = ell(q, (0, 0.1, 0.0), (6.25, 5.3, 5.35))
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 2.7, -1.5, -1.9), (3.3, 3.3, 3.0)), 1.4)     # cheeks
+        d = U(d, ell(q, (s * 3.0, -1.7, -1.8), (3.4, 3.4, 3.0)), 1.4)     # cheeks
     d = U(d, ell(q, (0, -4.0, -0.7), (3.0, 2.2, 2.4)), 1.5)                # muzzle dome
-    d = U(d, ell(q, (0, -4.2, 1.0), (1.75, 1.9, 1.3)), 1.1)                # nose bridge
+    d = U(d, ell(q, (0, -4.2, 1.0), (1.6, 1.7, 1.2)), 1.2)                # nose bridge
     for s in (-1, 1):
         d = U(d, ell(q, (s * 1.0, -5.35, -1.1), (1.3, 1.0, 1.05)), 0.7)    # whisker pads
     return U(d, ell(q, (0, -4.7, -2.95), (1.6, 1.25, 0.95)), 0.8)          # chin
 
 
-EYE_X, EYE_Z = 3.1, 1.15
-MOUTH_Z = -1.95
+EYE_X, EYE_Z = 2.85, 0.85
+MOUTH_Z = -1.55
 
 
 def march(f, start, direction, n=90):
@@ -139,18 +139,18 @@ MOUTH_L = front(0, MOUTH_Z)
 def head_full(q):
     d = head_local(q)
     for s in (-1, 1):
-        d = SUB(d, ell(q, EYE_L[s] + (0, -0.25, 0), (0.8, 0.62, 0.74)), 0.35)
-    return SUB(d, ell(q, MOUTH_L + (0, 0, 0), (0.66, 1.35, 0.78)), 0.16)
+        d = SUB(d, ell(q, EYE_L[s] + (0, -0.25, 0), (0.98, 0.7, 0.98)), 0.35)
+    return SUB(d, ell(q, MOUTH_L + (0, 0, 0), (0.50, 1.2, 0.56)), 0.14)
 
 
 def f_core(p):
     d = ell(p, (0, 1.2, 4.35), (8.1, 7.3, 4.35))                            # belly
     d = U(d, ell(p, (0, -3.9, 3.7), (6.3, 4.8, 3.6)), 1.8)                 # hips
-    d = U(d, ell(p, (0, 6.6, 6.6), (6.7, 5.1, 5.2)), 2.2)                  # chest
-    d = U(d, ell(p, (0, 7.9, 9.4), (5.7, 4.6, 3.6)), 1.6)                  # neck
+    d = U(d, ell(p, (0, 6.4, 6.3), (7.7, 5.4, 5.2)), 2.2)                  # chest
+    d = U(d, ell(p, (0, 8.0, 9.6), (6.5, 5.0, 4.6)), 2.2)                  # neck
     d = U(d, ell(p, (-0.5, -8.4, 2.35), (2.9, 5.6, 2.15), rot("Z", -9)), 1.1)  # paddle tail
     d = np.maximum(d, -(p[..., 2] - 0.12))                                  # sits flat
-    return U(d, head_full(HEAD.inv(p)), 1.0)
+    return U(d, head_full(HEAD.inv(p)), 1.7)
 
 
 TOES = [(-1.62, 1.95), (-0.58, 2.72), (0.58, 2.72), (1.62, 1.95)]
@@ -195,13 +195,13 @@ def f_heart(p):
 
 
 def f_nose(q):                                                             # local to the nose
-    q = q / 1.12
+    q = q / 0.70
     d = ell(q, (0, 0.1, 0.32), (1.5, 1.15, 0.92))
     d = U(d, ell(q, (0, 0.0, -0.62), (0.78, 0.95, 0.88)), 0.6)
     for s in (-1, 1):
         d = U(d, ell(q, (s * 0.92, -0.25, -0.05), (0.68, 0.72, 0.62)), 0.35)
     for s in (-1, 1):
-        d = SUB(d, ell(q, (s * 0.66, -0.98, -0.30), (0.40, 0.75, 0.30), rot("Y", s * 28)), 0.10)
+        d = SUB(d, ell(q, (s * 0.66, -0.98, -0.30), (0.30, 0.66, 0.23), rot("Y", s * 28)), 0.10)
         d = SUB(d, ell(q, (s * 1.12, -0.85, -0.42), (0.26, 0.3, 0.10), rot("Y", s * 40)), 0.12)
     return SUB(d, cap(q, (0, -1.12, 0.1), (0, -1.0, -1.5), 0.045, 0.06), 0.16)
 
@@ -387,6 +387,9 @@ M_PAD = surface_mat("Toe pads", lin("634335"), rough=0.5, spec=0.35, bumps=[("no
 M_NOSE = surface_mat("Nose", lin("3E2821"), rough=0.5, spec=0.42, bumps=[("pores", 5, 0.06), ("noise", 12, 0.03)],
                      mottled=0.2)
 M_EYE = surface_mat("Eye", lin("050302"), rough=0.03, spec=0.35)
+M_GLINT = surface_mat("Eye glint", np.array([0.95, 0.95, 0.95]), rough=0.2)
+M_GLINT.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
+M_GLINT.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.8
 M_LID = surface_mat("Eyelid", lin("3A231A"), rough=0.6, spec=0.3)
 M_MOUTH = surface_mat("Mouth", lin("4A1D17"), rough=0.45, spec=0.4)
 M_TONGUE = surface_mat("Tongue", lin("A2574B"), rough=0.35, spec=0.5, sss=0.2)
@@ -404,7 +407,7 @@ ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, 
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 2400, M_STONE, C_FACE)
 
-NOSE_F = Frame(HEAD.to(front(0, 1.4) + (0, 0.22, 0)), HEAD.R @ rot("X", -8))
+NOSE_F = Frame(HEAD.to(front(0, 1.0) + (0, 0.12, 0)), HEAD.R @ rot("X", -8))
 mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.065, 4500, M_NOSE, C_FACE, frame=NOSE_F)
 
 EYE_W = {}
@@ -412,27 +415,30 @@ for s in (-1, 1):
     side = "L" if s < 0 else "R"
     nrm = np.array([s * 0.45, -0.88, 0.12])
     nrm /= np.linalg.norm(nrm)
-    c = EYE_L[s] - nrm * 0.22
+    c = EYE_L[s] - nrm * 0.34
     EYE_W[s] = HEAD.to(c)
-    blob(f"Eye.{side}", HEAD.to(c), (0.73, 0.73, 0.73), M_EYE, seg=48)
+    blob(f"Eye.{side}", HEAD.to(c), (0.92, 0.92, 0.92), M_EYE, seg=48)
+    for tag, dx, dz, gr in (("Glint", -0.30, 0.34, 0.20), ("Glint small", 0.26, -0.28, 0.09)):
+        g = np.array([dx, -0.92, dz]) + nrm * 0.35
+        blob(f"{tag}.{side}", HEAD.to(c + g / np.linalg.norm(g) * 0.90), (gr,) * 3, M_GLINT, seg=16)
     Rl = Vector(HEAD.dir(nrm)).to_track_quat("Z", "Y").to_matrix().to_4x4()
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.71, minor_radius=0.055, major_segments=40, minor_segments=12)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.87, minor_radius=0.055, major_segments=40, minor_segments=12)
     lid = bpy.context.object
     lid.name = f"Eyelid.{side}"
-    lid.data.transform(Matrix.Translation(Vector(HEAD.to(c + nrm * 0.14))) @ Rl)
+    lid.data.transform(Matrix.Translation(Vector(HEAD.to(c + nrm * 0.24))) @ Rl)
     lid.data.materials.append(M_LID)
     lid.data.shade_smooth()
     for cl in list(lid.users_collection):
         cl.objects.unlink(lid)
     C_FACE.objects.link(lid)
 
-cup = blob("Mouth", HEAD.to(MOUTH_L + (0, 0.05, 0)), (0.60, 1.0, 0.70), M_MOUTH, HEAD.R, seg=40)
+cup = blob("Mouth", HEAD.to(MOUTH_L + (0, 0.05, 0)), (0.45, 0.9, 0.51), M_MOUTH, HEAD.R, seg=40)
 bm = bmesh.new()
 bm.from_mesh(cup.data)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if HEAD.inv(np.array(v.co))[1] < MOUTH_L[1] + 0.02], context="VERTS")
 bm.to_mesh(cup.data)
 bm.free()
-blob("Tongue", HEAD.to(MOUTH_L + (0, 0.5, -0.45)), (0.42, 0.5, 0.24), M_TONGUE, HEAD.R @ rot("X", 14))
+blob("Tongue", HEAD.to(MOUTH_L + (0, 0.45, -0.32)), (0.31, 0.42, 0.18), M_TONGUE, HEAD.R @ rot("X", 14))
 
 for s in (-1, 1):
     base = march(head_local, (s * 12, 1.3, -0.1), (-s, 0, 0))
@@ -484,20 +490,20 @@ def nzv(P, scale, seed=0.0):
 
 
 def neck_height(P):
-    return P[:, 2] - (9.35 - 0.14 * (P[:, 1] - 2.0))
+    return P[:, 2] - (9.9 - 0.14 * (P[:, 1] - 2.0))
 
 
 def headness(P):
     """1 on the cream head, 0 on the brown body, with a feathered neckline."""
-    return smooth01(-0.55, 0.75, neck_height(P) + 0.75 * nz(P, 0.9, 3.1))
+    return smooth01(-1.7, 1.3, neck_height(P) + 1.1 * nz(P, 0.9, 3.1) + 0.6 * nz(P, 2.6, 7.7))
 
 
 def core_colors(P):
     q = HEAD.inv(P)
     h = headness(P)[:, None]
-    low = 1 - smooth01(0.0, 4.2, neck_height(P))                           # tan ring above the neckline
+    low = 1 - smooth01(-0.3, 5.4, neck_height(P))                           # tan ring above the neckline
     back = smooth01(-1.5, 3.5, q[:, 1])
-    t = np.clip(low * (0.62 + 0.38 * back) + 0.22 * back, 0, 1)[:, None]
+    t = np.clip(low * (0.85 + 0.15 * back) + 0.18 * back, 0, 1)[:, None]
     root = CREAM * (1 - t) + TAN * t
     tip = CREAM_TIP * (1 - t) + TAN_TIP * t
     var = 1 + 0.18 * nz(P, 0.5, 9.0)[:, None]
@@ -681,16 +687,24 @@ def fur_object(name, P, N, pts, cols, radius, spread, clump):
 
 
 D = 1.0 if FINAL else 0.7
-paint(core, lambda P: core_colors(P)[0] * 0.8)
+
+
+def core_skin(P):
+    q = HEAD.inv(P)
+    inside = 1 - smooth01(0.0, 0.10, ell(q, MOUTH_L + (0, 0.75, 0), (0.62, 0.85, 0.68)))   # dark mouth lining
+    return core_colors(P)[0] * 0.8 * (1 - inside[:, None]) + lin("3E1713") * inside[:, None]
+
+
+paint(core, core_skin)
 
 # --- head + body
 P, N = scatter(core, 62 * D)
 q, h = HEAD.inv(P), headness(P)
 nose_d = np.linalg.norm(P - NOSE_F.c, axis=1)
 keep = (rng.random(len(P)) < 0.45 + 0.55 * h) & (P[:, 2] > 0.35) & (f_heart(P) > 0.05)   # denser on the head
-keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & (ell(q, MOUTH_L, (0.66, 1.3, 0.78)) > 0.0)
+keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & (ell(q, MOUTH_L, (0.52, 1.3, 0.58)) > 0.0)
 for s in (-1, 1):
-    keep &= np.linalg.norm(P - EYE_W[s], axis=1) > 0.78
+    keep &= np.linalg.norm(P - EYE_W[s], axis=1) > 0.98
     keep &= (f_leg(s)(P) > -0.25) & (f_arm(s)(P) > -0.25)
 P, N, q, h, nose_d = P[keep], N[keep], q[keep], h[keep], nose_d[keep]
 
@@ -705,7 +719,7 @@ flow = flow_b * (1 - h[:, None]) + flow_h * h[:, None]
 ruff = 1 - smooth01(-4.6, -1.2, q[:, 2])
 len_h = 0.17 + 0.55 * smooth01(1.2, 6.5, nose_d) + 0.95 * ruff * smooth01(2.5, 5.5, nose_d) + 0.35 * hb[:, 0]
 eye_d = np.min([np.linalg.norm(P - EYE_W[s], axis=1) for s in (-1, 1)], axis=0)
-len_h *= 0.35 + 0.65 * smooth01(0.8, 2.2, eye_d)
+len_h *= 0.35 + 0.65 * smooth01(1.0, 2.4, eye_d)
 length = (1.35 * (1 - h) + len_h * h) * rng.uniform(0.8, 1.2, len(P))
 pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + 0.34 * h, wander=0.22, curl=0.08)
 c0, c1 = core_colors(P)
@@ -786,7 +800,7 @@ def area_light(name, loc, power, size, color):
 
 
 area_light("Key softbox", (-30, -45, 58), 36000, 40, (1.0, 0.97, 0.94))
-area_light("Fill softbox", (60, -40, 28), 9000, 50, (1.0, 0.98, 0.97))
+area_light("Fill softbox", (60, -40, 28), 9000, 50, (1.0, 0.95, 0.92))
 area_light("Rim softbox", (34, 48, 40), 22000, 30, (1.0, 0.95, 0.9))
 
 cam = bpy.data.cameras.new("Hero Camera")
@@ -828,12 +842,12 @@ def setup(view):
     backdrop.rotation_euler.z = 0
     if view == "hero":
         aim(33, 13, 74, (0.0, -0.6, 8.6), lens=84, fstop=0.42)
-        size, cy.samples = ((1440, 1200), 96) if FINAL else ((800, 667), 24)
+        size, cy.samples = ((1440, 1200), 72) if FINAL else ((800, 667), 24)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
         backdrop.rotation_euler.z = math.radians(az - 30)
         aim(az, el, 120, (0, -0.5, 9), ortho=33)
-        size, cy.samples = ((640, 640), 40) if FINAL else ((420, 420), 20)
+        size, cy.samples = ((640, 640), 32) if FINAL else ((420, 420), 20)
     scene.render.resolution_x, scene.render.resolution_y = size
 
 
