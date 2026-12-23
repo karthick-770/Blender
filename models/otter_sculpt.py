@@ -76,8 +76,8 @@ class Frame:
 
 
 HEAD = Frame((0, 7.1, 14.0), rot("Z", 7) @ rot("X", -17) @ rot("Y", 2))
-FOOT = {s: Frame((s * 6.2, -14.0, 7.5), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
-HEART = Frame((0.0, -2.8, 10.75), rot("Z", 5) @ rot("X", -24))
+FOOT = {s: Frame((s * 6.2, -13.5, 6.6), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
+HEART = Frame((0.0, -3.0, 10.1), rot("Z", 5) @ rot("X", -32))
 
 
 # ------------------------------------------------------------------ SDF kit
@@ -109,7 +109,7 @@ def SUB(a, b, k):
 
 def head_local(q):
     """Skull measured from the reference: short, wide, domed; eyes well behind the nose, ears low at the back."""
-    d = ell(q, (0, 1.05, 0.2), (5.5, 4.2, 4.15))                            # cranium
+    d = ell(q, (0, 1.05, 0.2), (5.8, 4.2, 4.15))                            # cranium
     d = U(d, ell(q, (0, -1.2, 1.7), (3.3, 2.4, 2.35)), 1.4)                # domed forehead
     for s in (-1, 1):
         d = U(d, ell(q, (s * 2.45, 1.0, -1.7), (3.1, 3.8, 2.9)), 2.4)       # wide jaw and cheeks
@@ -117,8 +117,8 @@ def head_local(q):
     d = U(d, ell(q, (0, -3.2, 1.5), (1.6, 2.1, 1.05)), 0.9)                # flat bridge behind the nose
     for s in (-1, 1):
         d = U(d, ell(q, (s * 1.5, -3.9, -1.15), (1.95, 1.55, 1.5)), 1.3)   # whisker pads
-        d = U(d, ell(q, (s * 2.9, -1.8, -2.1), (2.4, 2.3, 1.9)), 1.9)      # chubby cheeks
-    d = U(d, ell(q, (0, -3.8, -2.6), (2.1, 1.5, 1.3)), 1.2)                # chin
+        d = U(d, ell(q, (s * 2.9, -1.1, -2.3), (2.4, 2.2, 2.0)), 2.0)      # chubby cheeks
+    d = U(d, ell(q, (0, -2.7, -2.9), (2.9, 1.8, 1.7)), 1.8)                # chin
     return U(d, ell(q, (0, -4.15, -1.6), (1.35, 1.5, 1.2)), 0.8)           # rounded lips carry the mouth
 
 
@@ -147,7 +147,17 @@ def mouth(q):
     """Small teardrop opening, pointed toward the nose."""
     m = q - MOUTH_L
     m = m * np.array([1, 0.4, 1])
-    return cap(m, (0, 0, 0.62), (0, 0, -0.10), 0.08, 0.52)
+    return cap(m, (0, 0, 0.62), (0, 0, -0.10), 0.20, 0.62)
+
+
+MOUTH_W, MOUTH_H = 0.50, 0.66
+
+
+def mouth_rim(q):
+    """1 on the lip line of the teardrop mouth, below 1 inside it."""
+    x, z = q[..., 0] - MOUTH_L[0], q[..., 2] - MOUTH_L[2]
+    w = MOUTH_W * (1 - 0.55 * smooth01(-0.1, 0.9, z / MOUTH_H))
+    return np.hypot(x / w, z / MOUTH_H)
 
 
 def head_full(q):
@@ -160,25 +170,27 @@ def head_full(q):
 
 
 def f_trunk(p):
-    d = ell(p, (0, 0.6, 4.65), (7.7, 8.0, 4.7))                            # back and flanks
-    d = U(d, ell(p, (0, -6.8, 5.0), (6.2, 5.4, 3.6), rot("X", -17)), 2.6)   # hips tip upward
-    d = U(d, ell(p, (0, -3.6, 5.9), (6.4, 4.8, 4.3)), 2.6)                 # round tummy
-    d = U(d, ell(p, (0, 5.2, 7.2), (6.7, 5.1, 5.5)), 2.4)                  # chest
-    return U(d, ell(p, (0, 6.3, 10.8), (5.6, 4.8, 5.0)), 2.2)               # neck
+    """One bowl-shaped curve from the nape to the hips, fitted to the reference side outline."""
+    d = ell(p, (0, -2.4, 4.6), (7.8, 7.6, 4.45))                           # seat, the lowest part of the bowl
+    d = U(d, ell(p, (0, 3.0, 6.55), (7.4, 6.7, 4.85), rot("X", 38)), 2.4)    # lower back sweeps up
+    d = U(d, ell(p, (0, 5.55, 9.0), (5.7, 6.1, 4.6), rot("X", 58)), 2.4)    # upper back and shoulders
+    d = U(d, ell(p, (0, 7.0, 11.6), (4.9, 4.45, 4.6)), 2.0)                # nape runs into the skull
+    d = U(d, ell(p, (0, -7.0, 5.1), (6.2, 5.2, 3.5), rot("X", -24)), 2.6)  # hips tip upward
+    return U(d, ell(p, (0, -3.9, 4.9), (6.4, 4.8, 3.5)), 2.4)              # round tummy
 
 
 def f_core(p):
     d = f_trunk(p)
     for s in (-1, 1):
         d = U(d, f_leg(s)(p), 2.0)
-        d = U(d, cap(p, (s * 4.6, 6.4, 8.6), (s * 5.7, 3.2, 8.2), 2.3, 1.7), 1.8)   # shoulder
-    d = U(d, ell(p, (-0.3, -11.0, 2.35), (2.9, 4.9, 1.9), rot("Z", -4) @ rot("X", -6)), 1.3)  # paddle tail
+        d = U(d, cap(p, (s * 4.2, 6.2, 8.2), (s * 5.4, 3.2, 7.7), 2.2, 1.7), 1.8)   # shoulder
+    d = U(d, ell(p, (-0.3, -10.4, 2.5), (2.9, 4.8, 1.8), rot("Z", -4) @ rot("X", -13)), 1.3)  # paddle tail
     d = np.maximum(d, -(p[..., 2] - 0.12))                                  # sits flat
-    return U(d, head_full(HEAD.inv(p)), 1.9)
+    return U(d, head_full(HEAD.inv(p)), 1.5)
 
 
 TOES = [(-1.62, 1.95), (-0.58, 2.72), (0.58, 2.72), (1.62, 1.95)]
-HAND = {s: np.array([s * 3.75, -2.0, 10.15]) for s in (-1, 1)}
+HAND = {s: np.array([s * 3.45, -2.1, 9.6]) for s in (-1, 1)}
 
 
 def f_leg(s):
@@ -195,7 +207,7 @@ def f_leg(s):
     return f
 
 
-ELBOW = {s: np.array([s * 6.0, 1.5, 7.4]) for s in (-1, 1)}
+ELBOW = {s: np.array([s * 5.9, 1.3, 7.8]) for s in (-1, 1)}
 
 
 def fingers(s, p):
@@ -212,10 +224,10 @@ def fingers(s, p):
 
 def f_arm(s):
     h = HAND[s]
-    shoulder = (s * 5.3, 5.3, 8.5)
+    shoulder = (s * 4.9, 5.1, 8.2)
 
     def f(p):
-        d = U(cap(p, shoulder, ELBOW[s], 2.1, 1.95), cap(p, ELBOW[s], h + (s * 0.4, 0.3, -0.1), 1.95, 1.6), 0.8)
+        d = U(cap(p, shoulder, ELBOW[s], 2.0, 1.8), cap(p, ELBOW[s], h + (s * 0.4, 0.3, -0.1), 1.8, 1.55), 0.8)
         d = U(d, ell(p, h, (1.75, 1.55, 1.70)), 0.8)
         g = fingers(s, p)
         return U(d, U(U(g[0], g[1], 0.10), U(g[2], g[3], 0.10), 0.10), 0.22)
@@ -229,9 +241,9 @@ def crease(s, p):
 
 
 def f_heart(p):
-    q = HEART.inv(p) * np.array([1, 1.35, 1])
+    q = HEART.inv(p) / 0.88 * np.array([1, 1.35, 1])
     q[..., 0] = np.sqrt(q[..., 0] ** 2 + 0.08)
-    return cap(q, (1.25, 0, 0.75), (0.0, 0, -1.65), 1.52, 0.95) * 0.8
+    return cap(q, (1.25, 0, 0.75), (0.0, 0, -1.65), 1.52, 0.95) * 0.7
 
 
 def f_nose(q):                                                             # local to the nose
@@ -454,7 +466,7 @@ for s in (-1, 1):
     side = "L" if s < 0 else "R"
     nrm = np.array([s * 0.60, -0.79, 0.12])
     nrm /= np.linalg.norm(nrm)
-    c = EYE_L[s] - nrm * 0.30
+    c = EYE_L[s] - nrm * 0.20
     EYE_W[s] = HEAD.to(c)
     blob(f"Eye.{side}", HEAD.to(c), (0.65, 0.65, 0.65), M_EYE, seg=48)
     for tag, dx, dz, gr in (("Glint", -0.30, 0.34, 0.20), ("Glint small", 0.26, -0.28, 0.09)):
@@ -471,13 +483,25 @@ for s in (-1, 1):
         cl.objects.unlink(lid)
     C_FACE.objects.link(lid)
 
-cup = blob("Mouth", HEAD.to(MOUTH_L + (0, 0.05, 0)), (0.50, 0.9, 0.62), M_MOUTH, HEAD.R, seg=40)
-bm = bmesh.new()
-bm.from_mesh(cup.data)
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if HEAD.inv(np.array(v.co))[1] < MOUTH_L[1] + 0.02], context="VERTS")
-bm.to_mesh(cup.data)
-bm.free()
-blob("Tongue", HEAD.to(MOUTH_L + (0, 0.45, -0.32)), (0.31, 0.42, 0.18), M_TONGUE, HEAD.R @ rot("X", 14))
+cup_v, cup_f, NA, NR = [], [], 48, 10                                       # open cup whose rim follows the lips
+for a in np.linspace(0, 2 * np.pi, NA, endpoint=False):
+    z = MOUTH_H * math.sin(a)
+    x = MOUTH_W * (1 - 0.55 * smooth01(-0.1, 0.9, z / MOUTH_H)) * math.cos(a)
+    lip = front(MOUTH_L[0] + x, MOUTH_L[2] + z)
+    for k in range(NR):
+        u = 1.06 * (1 - k / NR)
+        cup_v.append(HEAD.to(MOUTH_L + (lip - MOUTH_L) * u + (0, 0.85 * math.sqrt(max(0.0, 1 - min(u, 1) ** 2)) - 0.03, 0)))
+cup_v.append(HEAD.to(MOUTH_L + (0, 0.82, 0)))
+for a in range(NA):
+    b = (a + 1) % NA
+    cup_f += [(a * NR + k, a * NR + k + 1, b * NR + k + 1, b * NR + k) for k in range(NR - 1)]
+    cup_f.append((a * NR + NR - 1, len(cup_v) - 1, b * NR + NR - 1))
+cup_me = bpy.data.meshes.new("Mouth")
+cup_me.from_pydata([tuple(v) for v in cup_v], [], cup_f)
+cup_me.materials.append(M_MOUTH)
+cup_me.shade_smooth()
+C_FACE.objects.link(bpy.data.objects.new("Mouth", cup_me))
+blob("Tongue", HEAD.to(MOUTH_L + (0, 0.40, -0.36)), (0.30, 0.42, 0.20), M_TONGUE, HEAD.R @ rot("X", 14))
 
 for s in (-1, 1):
     base = march(lambda q: f_core(HEAD.to(q)), (s * 12, 2.4, -0.1), (-s, 0, 0))
@@ -530,7 +554,7 @@ def nzv(P, scale, seed=0.0):
 
 def neck_height(P):
     face = 1 - smooth01(-5.5, -1.8, HEAD.inv(P)[:, 1])                       # cream reaches lower on the chin
-    return P[:, 2] - (12.8 - 0.38 * (P[:, 1] - 2.8) - 1.3 * face)
+    return P[:, 2] - (11.9 - 0.46 * (P[:, 1] - 2.8) - 1.1 * face)
 
 
 def headness(P, shift=0.0):
@@ -767,7 +791,7 @@ def foot_masks(P, N=None):
 
 def core_skin(P):
     q = HEAD.inv(P)
-    inside = (1 - smooth01(0.04, 0.16, mouth(q))) * (q[:, 1] < -2.5)          # dark mouth lining, right up to the lip
+    inside = (1 - smooth01(0.02, 0.10, mouth(q))) * (q[:, 1] < -2.5)          # dark mouth lining, right up to the lip
     a, b = core_colors(P)
     ft = foot_masks(P)[0][:, None]
     a = a * (1 - ft) + PAW * 1.15 * ft
@@ -783,7 +807,7 @@ q, h = HEAD.inv(P), headness(P)
 nose_d = np.linalg.norm(P - NOSE_F.c, axis=1)
 foot, sole, foot_up = foot_masks(P, N)
 keep = (rng.random(len(P)) < 0.42 + 0.58 * np.maximum(h, foot)) & (P[:, 2] > 0.35) & (f_heart(P) > 0.05)   # denser on the head
-keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & (mouth(q) > 0.06)
+keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & ((mouth_rim(q) > 1.03) | (q[:, 1] > -2.5))
 for s in (-1, 1):
     keep &= np.linalg.norm(P - EYE_W[s], axis=1) > 0.67
     keep &= f_arm(s)(P) > -0.25
@@ -804,13 +828,14 @@ flow_h = HEAD.dir(away * (1 - hb) + np.array([0, 0.15, -1.0]) * hb)
 flow_h[:, 2] -= 0.35 * (1 - smooth01(-3, 1.5, q[:, 2]))                     # chin and cheeks hang down
 flow = flow_b * (1 - h[:, None]) + flow_h * h[:, None]
 flow = flow * (1 - foot[:, None]) + foot_up
-ruff = 1 - smooth01(-4.6, -0.4, q[:, 2])
-len_h = 0.26 + 0.50 * smooth01(1.3, 4.0, nose_d) + 0.95 * ruff * smooth01(2.5, 5.5, nose_d) + 0.35 * hb[:, 0]
+ruff = (1 - smooth01(-4.6, -0.4, q[:, 2])) * (1 - 0.85 * smooth01(-2.5, 1.5, q[:, 1]))         # short at the nape, so no ledge
+len_h = 0.26 + 0.50 * smooth01(1.3, 4.0, nose_d) + 0.95 * ruff * smooth01(2.5, 5.5, nose_d) + 0.24 * hb[:, 0]
 eye_d = np.min([np.linalg.norm(P - EYE_W[s], axis=1) for s in (-1, 1)], axis=0)
 len_h *= (0.45 + 0.55 * smooth01(0.8, 1.9, eye_d)) * (0.45 + 0.55 * smooth01(0.6, 1.6, mouth_d))
 length = (1.15 * (1 - h) + 1.15 * len_h * h)
 length = (length * (1 - foot) + (0.30 * (1 - sole) + 0.15 * sole) * foot) * rng.uniform(0.8, 1.2, len(P))
-pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + 0.42 * h + 0.80 * sole, wander=0.22, curl=0.08)
+nape = hb[:, 0] * (1 - smooth01(-3.5, 1.5, q[:, 2]))                        # lies as flat as the back fur
+pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + (0.42 - 0.21 * nape) * h + 0.80 * sole, wander=0.22, curl=0.08)
 c0, c1 = core_colors(P, rng.normal(0, 0.95, len(P)))
 near = np.min([f_heart(P), f_arm(-1)(P), f_arm(1)(P)], axis=0)
 under = (1 - 0.58 * (1 - smooth01(0.0, 1.9, near)) * (1 - 0.6 * h))[:, None]
