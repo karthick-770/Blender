@@ -551,6 +551,11 @@ if FINAL:
     for _, o in baked:
         o.data.transform(Matrix.Scale(0.001, 4))  # glTF is in metres
         o.select_set(True)
+    # glTF cannot carry the procedural speckle: export the pebble as flat grey
+    bsdf = stone_mat.node_tree.nodes["Principled BSDF"]
+    for link_ in list(bsdf.inputs["Base Color"].links):
+        stone_mat.node_tree.links.remove(link_)
+    bsdf.inputs["Base Color"].default_value = (*lin("9A9A9A"), 1)
     bpy.ops.export_scene.gltf(filepath=f"{OUT}/otter.glb", use_selection=True, export_vertex_color="MATERIAL")
     for _, o in baked:
         o.data.transform(Matrix.Scale(1000, 4))
