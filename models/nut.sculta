@@ -1,0 +1,8 @@
+units("mm")
+# M12 x 1.75 hex nut, 18 across flats, 10 thick
+_hex = cyl(18 / sqrt(3), 10, segs=6, z0=0)
+_tap = thread(5.15, 6.15, 1.75, 8) | align_z0(-2)
+nut = _hex
+  | cut(_tap)
+  | mat("steel", color=(0.62, 0.66, 0.72), metallic=0.9, roughness=0.3)
+features(nut)

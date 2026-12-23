@@ -1,0 +1,8 @@
+units("mm")
+# M12 x 1.75 hex bolt, 18 across flats, head 7.5, thread length 40
+_head = cyl(18 / sqrt(3), 7.5, segs=6, z0=0)
+_shank = thread(4.95, 5.95, 1.75, 23) | align_z0(7.3)
+bolt = _head
+  | add(_shank)
+  | mat("steel", color=(0.62, 0.66, 0.72), metallic=0.9, roughness=0.3)
+features(bolt)

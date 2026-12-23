@@ -1,0 +1,8 @@
+units("mm")
+# mug: 85 dia x 95 tall, 4 mm wall, about 0.4 L
+_body = cyl(42.5, 95, segs=96, z0=0) | shell(4, open_top=true)
+_handle = arc_tube(center=(40.5, 0, 50), rx=27, rz=30, start=-90, end=90, r=6)
+mug = _body
+  | add(_handle)
+  | mat("ceramic", color=(0.72, 0.36, 0.24), roughness=0.35)
+features(mug)

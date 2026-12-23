@@ -1,0 +1,11 @@
+units("mm")
+# round flange: OD 150, 16 thick, 60 bore, four 18 mm holes on a 110 bolt circle
+_disc = cyl(75, 16, segs=96, z0=0)
+_bore = cyl(30, 40, segs=64)
+_hole = cyl(9, 40, segs=48)
+_pcd = [(55 * cos(pi / 4 + i * pi / 2), 55 * sin(pi / 4 + i * pi / 2), 8) for i in range(4)]
+flange = _disc
+  | cut(_bore, at=(0, 0, 8))
+  | cut(_hole, at=_pcd)
+  | mat("steel", color=(0.55, 0.60, 0.68), metallic=0.9, roughness=0.35)
+features(flange)

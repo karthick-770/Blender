@@ -1,0 +1,5 @@
+units("mm")
+# spur gear: 20 teeth, module 2 (pitch dia 40, outer dia 44), 10 wide, 8 bore
+gear20 = gear(20, module=2, h=10, bore=8, z0=0)
+  | mat("brass", color=(0.82, 0.66, 0.28), metallic=0.88, roughness=0.28)
+features(gear20)

@@ -1,0 +1,9 @@
+units("mm")
+# open-top enclosure 200 x 140 x 90, 6 mm walls, R14 vertical corners
+_body = box(200, 140, 90, z0=0)
+  | bevel(vertical, 14, segs=8)
+  | shell(6, open_top=true)
+enclosure = _body
+  | cut(cyl(14, 24, segs=64, axis=x), at=(100, 0, 45))
+  | mat("teal", color=(0.18, 0.56, 0.60), metallic=0.2, roughness=0.45)
+features(enclosure)

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "sculta": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "sculta-3d",
+        "sculta-mcp"
+      ],
+      "env": {}
+    }
+  }
+}
