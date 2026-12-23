@@ -77,7 +77,7 @@ class Frame:
 
 HEAD = Frame((0, 7.1, 14.0), rot("Z", 7) @ rot("X", -17) @ rot("Y", 2))
 FOOT = {s: Frame((s * 6.2, -13.5, 6.6), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
-HEART = Frame((0.0, -3.0, 10.1), rot("Z", 5) @ rot("X", -32))
+HEART = Frame((0.0, -3.1, 10.4), rot("Z", 5) @ rot("X", -26))
 
 
 # ------------------------------------------------------------------ SDF kit
@@ -118,7 +118,7 @@ def head_local(q):
     for s in (-1, 1):
         d = U(d, ell(q, (s * 1.5, -3.9, -1.15), (1.95, 1.55, 1.5)), 1.3)   # whisker pads
         d = U(d, ell(q, (s * 2.9, -1.1, -2.3), (2.4, 2.2, 2.0)), 2.0)      # chubby cheeks
-    d = U(d, ell(q, (0, -2.7, -2.9), (2.9, 1.8, 1.7)), 1.8)                # chin
+    d = U(d, ell(q, (0, -3.75, -2.95), (3.0, 1.9, 1.6)), 1.6)                # chin
     return U(d, ell(q, (0, -4.15, -1.6), (1.35, 1.5, 1.2)), 0.8)           # rounded lips carry the mouth
 
 
@@ -171,12 +171,13 @@ def head_full(q):
 
 def f_trunk(p):
     """One bowl-shaped curve from the nape to the hips, fitted to the reference side outline."""
-    d = ell(p, (0, -2.4, 4.6), (7.8, 7.6, 4.45))                           # seat, the lowest part of the bowl
+    d = ell(p, (0, -2.4, 4.3), (7.8, 7.6, 4.15))                           # seat, the lowest part of the bowl
     d = U(d, ell(p, (0, 3.0, 6.55), (7.4, 6.7, 4.85), rot("X", 38)), 2.4)    # lower back sweeps up
-    d = U(d, ell(p, (0, 5.55, 9.0), (5.7, 6.1, 4.6), rot("X", 58)), 2.4)    # upper back and shoulders
-    d = U(d, ell(p, (0, 7.0, 11.6), (4.9, 4.45, 4.6)), 2.0)                # nape runs into the skull
-    d = U(d, ell(p, (0, -7.0, 5.1), (6.2, 5.2, 3.5), rot("X", -24)), 2.6)  # hips tip upward
-    return U(d, ell(p, (0, -3.9, 4.9), (6.4, 4.8, 3.5)), 2.4)              # round tummy
+    d = U(d, ell(p, (0, 6.1, 8.65), (5.7, 6.0, 3.95), rot("X", 58)), 2.4)    # upper back and shoulders
+    d = U(d, ell(p, (0, 7.4, 11.5), (4.9, 4.05, 4.6)), 2.0)                # nape runs into the skull
+    d = U(d, ell(p, (0, -7.0, 4.6), (6.2, 5.2, 3.3), rot("X", -24)), 2.6)  # hips tip upward
+    d = U(d, ell(p, (0, -4.4, 4.7), (6.4, 4.8, 3.4)), 2.4)                 # round tummy
+    return SUB(d, ell(p, (0, -3.2, 10.6), (3.2, 3.4, 2.1)), 1.6)           # soft seat, so the pebble rests on top
 
 
 def f_core(p):
@@ -190,7 +191,7 @@ def f_core(p):
 
 
 TOES = [(-1.62, 1.95), (-0.58, 2.72), (0.58, 2.72), (1.62, 1.95)]
-HAND = {s: np.array([s * 3.45, -2.1, 9.6]) for s in (-1, 1)}
+HAND = {s: np.array([s * 3.3, -2.2, 9.9]) for s in (-1, 1)}
 
 
 def f_leg(s):
@@ -241,9 +242,9 @@ def crease(s, p):
 
 
 def f_heart(p):
-    q = HEART.inv(p) / 0.88 * np.array([1, 1.35, 1])
+    q = HEART.inv(p) / 0.82 * np.array([1, 1.35, 1])
     q[..., 0] = np.sqrt(q[..., 0] ** 2 + 0.08)
-    return cap(q, (1.25, 0, 0.75), (0.0, 0, -1.65), 1.52, 0.95) * 0.7
+    return cap(q, (1.25, 0, 0.75), (0.0, 0, -1.65), 1.52, 0.95) * 0.65
 
 
 def f_nose(q):                                                             # local to the nose
@@ -462,6 +463,7 @@ NOSE_F = Frame(HEAD.to(front(0, NOSE_Z) + (0, 0.16, 0)), HEAD.R @ rot("X", -8))
 mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.065, 4500, M_NOSE, C_FACE, frame=NOSE_F)
 
 EYE_W = {}
+EAR_W = {}
 for s in (-1, 1):
     side = "L" if s < 0 else "R"
     nrm = np.array([s * 0.60, -0.79, 0.12])
@@ -505,6 +507,7 @@ blob("Tongue", HEAD.to(MOUTH_L + (0, 0.40, -0.36)), (0.30, 0.42, 0.20), M_TONGUE
 
 for s in (-1, 1):
     base = march(lambda q: f_core(HEAD.to(q)), (s * 12, 2.4, -0.1), (-s, 0, 0))
+    EAR_W[s] = HEAD.to(base)
     fr = Frame(HEAD.to(base + (s * 0.66, 0, 0)), HEAD.R @ rot("Z", s * 38) @ rot("Y", s * 8))
     mesh_from_sdf("Ear.L" if s < 0 else "Ear.R", (lambda q, s=s: f_ear(q * np.array([s, 1, 1]))),
                   (-2, -1.6, -2), (2, 1.6, 2), 0.07, 1600, M_EAR, C_FACE, frame=Frame(fr.c + HEAD.dir((s * 0.06, 0, 0.12)), fr.R))
@@ -552,32 +555,44 @@ def nzv(P, scale, seed=0.0):
     return np.array([noise.noise_vector(Vector(p) * scale + off) for p in P])
 
 
-def neck_height(P):
-    face = 1 - smooth01(-5.5, -1.8, HEAD.inv(P)[:, 1])                       # cream reaches lower on the chin
-    return P[:, 2] - (11.9 - 0.46 * (P[:, 1] - 2.8) - 1.1 * face)
+CROWN = 18.9
+RAMP = (0.0, 0.34, 0.66, 1.0)                                              # cream, gold, rust, brown: sampled from the reference
+RAMP_TIP = np.stack([lin("FFE4CC"), lin("F0B585"), lin("B87243"), BROWN_TIP])
+RAMP_ROOT = np.stack([CREAM, lin("B06A3C"), lin("64351B"), BROWN])
+
+
+def coat(P, shift=0.0):
+    """0 on the cream head, 1 on the brown body. The fade starts at ear height and is lowest at the nape."""
+    d = CROWN - P[:, 2] - shift + 0.55 * nz(P, 0.9, 3.1) + 0.35 * nz(P, 2.6, 7.7)
+    top = np.interp(P[:, 1], (2.0, 7.5, 11.0), (5.7, 2.2, 0.6))
+    low = np.interp(P[:, 1], (2.0, 7.5, 11.0), (9.3, 9.9, 10.9))
+    u = (d - top) / (low - top)
+    off = smooth01(0.1, 1.0, head_full(HEAD.inv(P))) * smooth01(4.2, 5.8, np.abs(P[:, 0]))
+    u = u + 1.2 * off + 1.6 * (1 - smooth01(-2.2, -0.4, P[:, 1]))          # shoulders, belly and feet stay brown
+    for e in EAR_W.values():                                               # dark patch behind and below each ear
+        near = np.linalg.norm((P - e - (0, 0.55, -0.95)) * (0.8, 1, 0.85), axis=1)
+        u = u + 0.34 * (1 - smooth01(0.6, 3.1, near))
+    return u
 
 
 def headness(P, shift=0.0):
     """1 on the cream head, 0 on the brown body, with a feathered neckline."""
-    return smooth01(-1.3, 1.5, neck_height(P) + shift + 1.1 * nz(P, 0.9, 3.1) + 0.6 * nz(P, 2.6, 7.7))
+    return 1 - smooth01(0.62, 1.12, coat(P, shift))
+
+
+def ramp(table, u):
+    return np.stack([np.interp(u, RAMP, table[:, k]) for k in range(3)], -1)
 
 
 def core_colors(P, jitter=0.0):
     q = HEAD.inv(P)
-    h = headness(P, jitter)[:, None]
-    h_tip = headness(P, jitter + 0.9)[:, None]                              # tips stay light over darker roots
-    low = 1 - smooth01(0.2, 7.0, neck_height(P) + jitter)                           # tan ring above the neckline
-    back = smooth01(-4.2, 1.0, q[:, 1])
-    jaw = 0.85 * (1 - smooth01(-4.4, 0.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
-    ring = 0.62 * (1 - smooth01(-4.0, -1.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # chin, jaw and nape alike
-    t = np.maximum(low * (0.55 + 0.65 * back) + 0.62 * smooth01(-1, 4, q[:, 1]), ring)
-    t = np.clip(t, 0, 1)[:, None]
+    u = coat(P, jitter)
+    root, tip = ramp(RAMP_ROOT, u + 0.16), ramp(RAMP_TIP, u - 0.10)        # light tips over darker roots
     eye = np.min([np.linalg.norm((q - EYE_L[s]) * (0.85, 1, 1), axis=1) for s in (-1, 1)], axis=0)
-    g = np.maximum(jaw, 0.42 * (1 - smooth01(0.65, 1.6, eye)))[:, None]
-    root = (CREAM * (1 - g) + GOLD * g) * (1 - t) + TAN * t
-    tip = (CREAM_TIP * (1 - g) + GOLD_TIP * g) * (1 - t) + TAN_TIP * t
-    var = 1 + 0.18 * nz(P, 0.5, 9.0)[:, None]
-    return BROWN * var * (1 - h) + root * h, BROWN_TIP * var * (1 - h_tip) + tip * h_tip
+    g = np.maximum(0.55 * (1 - smooth01(-4.4, -1.2, q[:, 2])), 0.42 * (1 - smooth01(0.65, 1.6, eye)))
+    g = (g * (1 - smooth01(0.0, 0.4, u)))[:, None]
+    var = 1 + 0.18 * nz(P, 0.5, 9.0)[:, None] * smooth01(0.5, 1.0, u)[:, None]
+    return (root * (1 - g) + GOLD * g) * var, (tip * (1 - g) + GOLD_TIP * g) * var
 
 
 def paint(ob, fn):
@@ -836,15 +851,16 @@ length = (1.15 * (1 - h) + 1.15 * len_h * h)
 length = (length * (1 - foot) + (0.30 * (1 - sole) + 0.15 * sole) * foot) * rng.uniform(0.8, 1.2, len(P))
 nape = hb[:, 0] * (1 - smooth01(-3.5, 1.5, q[:, 2]))                        # lies as flat as the back fur
 pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + (0.42 - 0.21 * nape) * h + 0.80 * sole, wander=0.22, curl=0.08)
-c0, c1 = core_colors(P, rng.normal(0, 0.95, len(P)))
+c0, c1 = core_colors(P, rng.normal(0, 0.70, len(P)))
 near = np.min([f_heart(P), f_arm(-1)(P), f_arm(1)(P)], axis=0)
 under = (1 - 0.58 * (1 - smooth01(0.0, 1.9, near)) * (1 - 0.6 * h))[:, None]
 c0, c1 = c0 * under, c1 * under
 w = foot[:, None]
 c0, c1 = c0 * (1 - w) + PAW * w, c1 * (1 - w) + PAW_TIP * w
 amt = np.clip(rng.normal(0.50, 0.17, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
-fur_by_color(P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot,
-             0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot)
+lock = h * np.maximum(hb[:, 0], smooth01(-0.1, 0.35, coat(P)))
+fur_by_color(P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot + 0.004 * lock,
+             0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot + 0.15 * lock)
 
 # --- arms and paws
 FORE_TIP = lin("B4734A")                                                    # sunlit golden forearm tufts
@@ -915,6 +931,10 @@ area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
 area_light("Warm bounce", (6, -62, 24), 10500, 36, (1.0, 0.80, 0.63))
 area_light("Rim softbox", (30, 50, 52), 10000, 48, (1.0, 0.87, 0.74))
 
+FILL = bpy.data.lights.new("Turntable fill", "AREA")                        # follows the camera in the side and back pictures only
+FILL.energy, FILL.size, FILL.color = 0, 50, (1.0, 0.93, 0.87)
+FILL_OB = bpy.data.objects.new("Turntable fill", FILL)
+C_STUDIO.objects.link(FILL_OB)
 cam = bpy.data.cameras.new("Hero Camera")
 camo = bpy.data.objects.new("Hero Camera", cam)
 C_STUDIO.objects.link(camo)
@@ -961,6 +981,8 @@ def border(point, w, h):
 
 def setup(view):
     backdrop.rotation_euler.z = 0
+    FILL.energy = {"back": 15000, "right": 7000, "left": 7000}.get(view, 0)
+    FILL_OB.hide_render = FILL_OB.hide_viewport = FILL.energy == 0
     rd = scene.render
     rd.use_border = rd.use_crop_to_border = view in CLOSE
     if view in CLOSE:                                                     # zoomed part of the hero shot
@@ -974,6 +996,9 @@ def setup(view):
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
         backdrop.rotation_euler.z = math.radians(az - 30)
         aim(az, el, 120, (0, -1.4, 9.8), ortho=38)
+        a = math.radians(az)
+        FILL_OB.location = (62 * math.sin(a), -62 * math.cos(a), 34)
+        FILL_OB.rotation_euler = (Vector((0, 0, 9)) - FILL_OB.location).to_track_quat("-Z", "Y").to_euler()
         size, cy.samples = ((640, 640), 32) if FINAL else ((420, 420), 12)
     scene.render.resolution_x, scene.render.resolution_y = size
 
