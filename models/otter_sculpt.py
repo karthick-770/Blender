@@ -116,17 +116,17 @@ def head_local(q):
         d = U(d, ell(q, (s * 2.55, 0.6, -1.8), (3.15, 3.7, 2.9)), 2.4)     # one wide jaw: no separate cheeks under the eyes
     d = U(d, ell(q, (0, -3.0, -0.7), (2.7, 2.1, 1.9)), 1.6)                # short muzzle
     d = U(d, ell(q, (0, -3.2, 1.5), (1.6, 2.1, 1.05)), 0.9)                # flat bridge behind the nose
-    d = U(d, ell(q, (0, -3.55, -3.25), (3.0, 2.0, 1.6)), 1.6)                # jaw
-    pads = U(*(ell(q, (s * 1.28, -4.15, -1.20), (1.80, 1.42, 1.30), rot("Y", s * 30) @ rot("Z", s * 22))
+    d = U(d, ell(q, (0, -2.70, -2.45), (3.1, 2.0, 1.5)), 1.6)                # jaw
+    pads = U(*(ell(q, (s * 1.30, -4.10, -0.98), (1.85, 1.42, 1.25), rot("Y", s * 30) @ rot("Z", s * 22))
                for s in (-1, 1)), 0.20)                                    # two whisker muscles, starting beside the nose
     d = U(d, pads, 0.75)
-    d = U(d, ell(q, (0, -4.25, -1.95), (0.95, 1.05, 0.95)), 0.50)          # lips between them
-    return U(d, ell(q, (0, -4.48, -3.45), (1.60, 1.30, 1.05)), 0.60)       # small chin with its own jawline
+    d = U(d, ell(q, (0, -4.25, -1.40), (0.95, 1.05, 0.90)), 0.50)          # lips between them
+    return U(d, ell(q, (0, -3.95, -2.60), (1.50, 1.25, 0.85)), 0.50)       # small chin with its own jawline
 
 
 EYE_X, EYE_Z = 3.65, 1.35
 NOSE_Z = 1.1
-MOUTH_Z = -1.90
+MOUTH_Z = -1.33
 
 
 def march(f, start, direction, n=90):
@@ -149,10 +149,10 @@ def mouth(q):
     """Small teardrop opening, pointed toward the nose."""
     m = q - MOUTH_L
     m = m * np.array([1, 0.4, 1])
-    return cap(m, (0, 0, 0.50), (0, 0, -0.10), 0.18, 0.57)
+    return cap(m, (0, 0, 0.42), (0, 0, -0.06), 0.16, 0.50)
 
 
-MOUTH_W, MOUTH_H = 0.47, 0.60
+MOUTH_W, MOUTH_H = 0.46, 0.51
 
 
 def mouth_rim(q):
@@ -162,9 +162,9 @@ def mouth_rim(q):
     return np.hypot(x / w, z / MOUTH_H)
 
 
-EYE_R = 0.70
+EYE_R = 0.62
 EYE_N = {s: np.array([s * 0.52, -0.84, 0.16]) / np.linalg.norm([0.52, 0.84, 0.16]) for s in (-1, 1)}
-EYE_C = {s: EYE_L[s] - EYE_N[s] * 0.45 for s in (-1, 1)}                    # set back into the skull
+EYE_C = {s: EYE_L[s] - EYE_N[s] * 0.40 for s in (-1, 1)}                    # set back into the skull
 
 
 def head_full(q):
@@ -173,7 +173,7 @@ def head_full(q):
         d = SUB(d, ell(q, EYE_L[s] + (0, -0.30, 0.05), (1.05, 0.50, 0.95)), 0.8)        # soft hollow
         d = U(d, ell(q, EYE_L[s] + (-s * 0.75, 0.10, -0.80), (1.15, 0.62, 0.50), rot("Y", s * 38)), 0.45)   # muzzle side tucks over the inner corner
         d = SUB(d, ell(q, EYE_C[s], (EYE_R + 0.03,) * 3), 0.10)
-    d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.4), front(0, NOSE_Z - 1.2) + (0, -0.05, 0), 0.13, 0.15), 0.30)   # groove from nose to mouth
+    d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.4), front(0, NOSE_Z - 1.2) + (0, -0.05, 0), 0.07, 0.09), 0.26)   # groove from nose to mouth
     return SUB(d, mouth(q), 0.10)
 
 
@@ -257,16 +257,33 @@ def f_heart(p):
     return (np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) - 1.52 + 0.47 * t * t * (3 - 2 * t)) * 0.65
 
 
-def f_nose(q):                                                             # local to the nose
-    q = q / (1.03, 1.0, 0.95)
-    d = ell(q, (0, 0.1, 0.36), (1.5, 1.15, 1.06))
-    d = U(d, ell(q, (0, 0.0, -0.62), (0.62, 0.92, 0.95)), 0.85)
+def smax(ds, k):
+    out = ds[0]
+    for d in ds[1:]:
+        out = -U(-out, -d, k)
+    return out
+
+
+NOSE_LINE = ((0, -1.00, -0.08), (0, -0.93, -0.50), (0, -0.74, -1.30))
+
+
+def f_nose(q):
+    """Domed on top, widest at the nostrils, closing to a small point; from the side a wedge with a rounded peak."""
+    x, y, z = np.sqrt(q[..., 0] ** 2 + 0.01), q[..., 1], q[..., 2]
+    dome = (np.sqrt((x / 1.36) ** 2 + ((z + 0.12) / 1.32) ** 2) - 1) * 1.15
+    front_face = (-y - 0.16 * z - 1.02 + 0.26 * x ** 2) * 0.88              # lip end forward, leaning back to the peak
+    top = (z - 0.30 * y - 1.36 + 0.24 * x ** 2) * 0.90
+    under = (0.66 * y - 0.66 * z - 0.66)                                    # underside climbs toward the cheek
+    lower = (0.80 * x - 0.60 * z - 0.90)                                    # sides close to the point
+    d = smax([dome, front_face, top, under, lower, -z - 1.42, y - 1.3], 0.40)
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 0.92, -0.25, -0.12), (0.70, 0.75, 0.70)), 0.35)
-    for s in (-1, 1):
-        d = SUB(d, ell(q, (s * 0.70, -1.0, -0.36), (0.37, 0.75, 0.30), rot("Y", s * 38)), 0.10)
-        d = SUB(d, ell(q, (s * 1.18, -0.85, -0.50), (0.26, 0.3, 0.10), rot("Y", s * 40)), 0.12)
-    return SUB(d, cap(q, (0, -1.12, 0.1), (0, -1.0, -1.5), 0.045, 0.06), 0.16)
+        d = U(d, ell(q, (s * 0.96, -0.42, -0.10), (0.46, 0.52, 0.40), rot("Y", s * 12)), 0.34)       # nostril wings
+    for s in (-1, 1):                                                       # comma: deep inside, thinning outward and down
+        d = SUB(d, ell(q, (s * 0.53, -1.05, -0.20), (0.22, 0.60, 0.29), rot("Y", s * 22)), 0.10)
+        d = SUB(d, cap(q, (s * 0.60, -0.98, -0.36), (s * 1.20, -0.62, -0.50), 0.13, 0.07), 0.12)
+    for a, b in zip(NOSE_LINE, NOSE_LINE[1:]):
+        d = SUB(d, cap(q, a, b, 0.045, 0.045), 0.10)                        # fine centre line
+    return d
 
 
 def f_ear(q):                                                              # local: -Y opens forward
@@ -468,7 +485,7 @@ def hair_mat():
 M_SKIN = surface_mat("Skin under fur", attr="col", rough=0.85, spec=0.1)
 M_PAW = surface_mat("Paw skin", attr="col", rough=0.8, spec=0.18, bumps=[("noise", 5, 0.10), ("noise", 14, 0.05)])
 M_PAD = surface_mat("Toe pads", lin("634335"), rough=0.5, spec=0.35, bumps=[("noise", 9, 0.03)], mottled=0.12, sss=0.05)
-M_NOSE = surface_mat("Nose", lin("3E2821"), rough=0.55, spec=0.3, bumps=[("pores", 5, 0.05), ("noise", 12, 0.03)],
+M_NOSE = surface_mat("Nose", lin("3E2821"), rough=0.55, spec=0.3, bumps=[("pores", 9, 0.045), ("noise", 12, 0.015)],
                      mottled=0.10)
 M_EYE = surface_mat("Eye", lin("050302"), rough=0.03, spec=0.35)
 M_GLINT = surface_mat("Eye glint", np.array([0.95, 0.95, 0.95]), rough=0.2)
@@ -489,7 +506,7 @@ ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 5.0, 
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 7000, M_STONE, C_FACE)
 
-mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.065, 4500, M_NOSE, C_FACE, frame=NOSE_F)
+mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.045, 7000, M_NOSE, C_FACE, frame=NOSE_F)
 
 EYE_W = {}
 EAR_W = {}
@@ -500,12 +517,12 @@ for s in (-1, 1):
     blob(f"Eye.{side}", HEAD.to(c), (EYE_R,) * 3, M_EYE, seg=48)
     for tag, dx, dz, gr in (("Glint", -0.22, 0.36, 0.15), ("Glint small", 0.24, -0.16, 0.05)):
         g = np.array([dx, -0.92, dz]) + nrm * 0.35
-        blob(f"{tag}.{side}", HEAD.to(c + g / np.linalg.norm(g) * (EYE_R - 0.015)), (gr * 0.62,) * 3, M_GLINT, seg=16)
+        blob(f"{tag}.{side}", HEAD.to(c + g / np.linalg.norm(g) * (EYE_R - 0.015)), (gr * 0.55,) * 3, M_GLINT, seg=16)
     Rl = Vector(HEAD.dir(nrm)).to_track_quat("Z", "Y").to_matrix().to_4x4()
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.635, minor_radius=0.045, major_segments=40, minor_segments=12)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.56, minor_radius=0.04, major_segments=40, minor_segments=12)
     lid = bpy.context.object
     lid.name = f"Eyelid.{side}"
-    lid.data.transform(Matrix.Translation(Vector(HEAD.to(c + nrm * 0.30))) @ Rl)
+    lid.data.transform(Matrix.Translation(Vector(HEAD.to(c + nrm * 0.27))) @ Rl)
     lid.data.materials.append(M_LID)
     lid.data.shade_smooth()
     for cl in list(lid.users_collection):
@@ -530,7 +547,7 @@ cup_me.from_pydata([tuple(v) for v in cup_v], [], cup_f)
 cup_me.materials.append(M_MOUTH)
 cup_me.shade_smooth()
 C_FACE.objects.link(bpy.data.objects.new("Mouth", cup_me))
-blob("Tongue", HEAD.to(MOUTH_L + (0, 0.42, -0.34)), (0.29, 0.42, 0.18), M_TONGUE, HEAD.R @ rot("X", 14))
+blob("Tongue", HEAD.to(MOUTH_L + (0, 0.42, -0.27)), (0.29, 0.42, 0.17), M_TONGUE, HEAD.R @ rot("X", 14))
 
 for s in (-1, 1):
     base = march(lambda q: f_core(HEAD.to(q)), (s * 12, 2.4, -0.1), (-s, 0, 0))
@@ -632,7 +649,7 @@ def outward(f, P, e=0.03):
 def groove(q):
     """1 on the line that joins the nose to the mouth."""
     z = q[:, 2] - MOUTH_L[2]
-    return (1 - smooth01(0.05, 0.30, np.abs(q[:, 0]))) * smooth01(0.30, 0.55, z) * (1 - smooth01(2.6, 3.0, z)) * (q[:, 1] < -3.5)
+    return (1 - smooth01(0.03, 0.20, np.abs(q[:, 0]))) * smooth01(0.24, 0.46, z) * (1 - smooth01(2.6, 3.0, z)) * (q[:, 1] < -3.5)
 
 
 LINE = lin("3A1E13")
