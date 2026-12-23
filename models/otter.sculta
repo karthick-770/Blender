@@ -1,0 +1,37 @@
+units("mm")
+# sea otter floating on its back, head toward +X
+# face frame: o = out of the face, y = sideways, u = up toward the forehead
+def p(o, y, u) = (66 + o * 0.766 - u * 0.643, y, 20 + o * 0.643 + u * 0.766)
+
+body = sphere(30, segs=48) | scale(2.0, 1.0, 0.75) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+belly = sphere(26, segs=48) | scale(1.75, 0.85, 0.6) | move(-2, 0, 9) | mat("cream", color=(0.93, 0.80, 0.62), roughness=0.85)
+head = sphere(28, segs=48, at=(66, 0, 20)) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+
+muzzle_l = sphere(11, segs=32, at=p(22, 7, -8)) | mat("cream", color=(0.93, 0.80, 0.62), roughness=0.85)
+muzzle_r = sphere(11, segs=32, at=p(22, -7, -8)) | mat("cream", color=(0.93, 0.80, 0.62), roughness=0.85)
+nose = sphere(5.5, at=(0, 0, 0)) | scale(0.9, 1.35, 0.85) | rot(0, -40, 0) | move(70 + 33 * 0.766, 0, 20 + 33 * 0.643) | mat("dark", color=(0.08, 0.05, 0.04), roughness=0.25)
+eye_l = sphere(4.5, at=p(25.5, 11, 6)) | mat("dark", color=(0.08, 0.05, 0.04), roughness=0.25)
+eye_r = sphere(4.5, at=p(25.5, -11, 6)) | mat("dark", color=(0.08, 0.05, 0.04), roughness=0.25)
+glint_l = sphere(1.4, at=p(29.6, 9.8, 7.6)) | mat("white", color=(1, 1, 1), roughness=0.2)
+glint_r = sphere(1.4, at=p(29.6, -12.2, 7.6)) | mat("white", color=(1, 1, 1), roughness=0.2)
+ear_l = sphere(8, at=p(1, 22, 20)) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+ear_r = sphere(8, at=p(1, -22, 20)) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+inner_l = sphere(4.5, at=p(5.5, 22.5, 21)) | mat("pink", color=(0.86, 0.52, 0.48), roughness=0.7)
+inner_r = sphere(4.5, at=p(5.5, -22.5, 21)) | mat("pink", color=(0.86, 0.52, 0.48), roughness=0.7)
+
+_wl = [tube([p(30, 9, -7), p(32, 21, -7 + k * 4), p(27, 33, -10 + k * 7)], r=0.55) for k in [-1, 0, 1]]
+_wr = [tube([p(30, -9, -7), p(32, -21, -7 + k * 4), p(27, -33, -10 + k * 7)], r=0.55) for k in [-1, 0, 1]]
+whiskers = union(_wl + _wr) | mat("dark", color=(0.08, 0.05, 0.04), roughness=0.25)
+
+arm_l = union([tube([(36.0, 22.0, 10.0), (34.6, 23.9, 16.7), (32.9, 25.1, 22.3), (31.0, 25.7, 26.8), (28.8, 25.5, 30.2), (26.2, 24.7, 32.6), (23.4, 23.1, 33.8), (20.4, 20.9, 34.0), (17.0, 18.0, 33.0)], r=7.5), sphere(7.5, at=(36, 22, 10))]) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+arm_r = union([tube([(36.0, -22.0, 10.0), (34.6, -23.9, 16.7), (32.9, -25.1, 22.3), (31.0, -25.7, 26.8), (28.8, -25.5, 30.2), (26.2, -24.7, 32.6), (23.4, -23.1, 33.8), (20.4, -20.9, 34.0), (17.0, -18.0, 33.0)], r=7.5), sphere(7.5, at=(36, -22, 10))]) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+paw_l = sphere(7, at=(14, 17, 33)) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+paw_r = sphere(7, at=(14, -17, 33)) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+shell_body = sphere(12, segs=48) | scale(1.2, 1.35, 0.6) | move(13, 0, 33) | mat("shell", color=(0.96, 0.62, 0.55), roughness=0.4)
+ridges = union([tube([(24, 0, 37.5), (15, s * 7, 41.5), (3, s * 13, 36)], r=1.0) for s in [-1, -0.5, 0, 0.5, 1]]) | mat("shell_light", color=(1.0, 0.82, 0.74), roughness=0.4)
+
+foot_l = sphere(12) | scale(1.3, 0.8, 0.45) | rot(0, 25, 18) | move(-57, 19, 12) | mat("foot", color=(0.24, 0.13, 0.08), roughness=0.8)
+foot_r = sphere(12) | scale(1.3, 0.8, 0.45) | rot(0, 25, -18) | move(-57, -19, 12) | mat("foot", color=(0.24, 0.13, 0.08), roughness=0.8)
+tail = union([tube([(-48.0, 0.0, -2.0), (-54.3, -0.1, -2.4), (-60.2, 0.2, -2.8), (-65.8, 0.7, -3.0), (-70.9, 1.6, -3.1), (-75.7, 2.9, -3.1), (-80.1, 4.4, -3.0), (-84.1, 6.3, -2.8), (-87.8, 8.5, -2.5), (-91.0, 11.0, -2.1), (-93.9, 13.9, -1.5), (-96.3, 17.1, -0.9), (-98.4, 20.6, -0.1), (-100.2, 24.5, 0.7), (-101.5, 28.7, 1.7), (-102.4, 33.2, 2.8), (-103.0, 38.0, 4.0)], r=10), sphere(10, at=(-103, 38, 4))]) | mat("fur", color=(0.47, 0.27, 0.15), roughness=0.85)
+
+water = cyl(128, 3, segs=96, z0=-15) | mat("water", color=(0.42, 0.74, 0.88), roughness=0.15)
