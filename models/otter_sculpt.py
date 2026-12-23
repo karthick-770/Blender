@@ -34,8 +34,8 @@ def lin(h):
 
 
 CREAM, CREAM_TIP = lin("E3A780"), lin("FFE8D8")
-GOLD, GOLD_TIP = lin("9A5830"), lin("ECB082")                               # shaded parts of the face
-TAN, TAN_TIP = lin("7A4328"), lin("D29768")
+GOLD, GOLD_TIP = lin("AE6C42"), lin("F4C29A")                               # shaded parts of the face
+TAN, TAN_TIP = lin("85492B"), lin("DDA274")
 BROWN, BROWN_TIP = lin("27150D"), lin("74452D")
 PAW, PAW_TIP = lin("331D15"), lin("5C3B2B")
 
@@ -75,9 +75,9 @@ class Frame:
         return (np.asarray(p, float) - self.c) @ self.R
 
 
-HEAD = Frame((0, 8.5, 13.1), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
-FOOT = {s: Frame((s * 6.2, -14.0, 5.6), rot("Z", s * 6) @ rot("Y", s * 15) @ rot("X", -13)) for s in (-1, 1)}
-HEART = Frame((0.0, -1.7, 9.75), rot("Z", 5) @ rot("X", -30))
+HEAD = Frame((0, 8.6, 14.3), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
+FOOT = {s: Frame((s * 6.2, -14.0, 7.5), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
+HEART = Frame((0.0, -1.7, 11.4), rot("Z", 5) @ rot("X", -30))
 
 
 # ------------------------------------------------------------------ SDF kit
@@ -118,11 +118,13 @@ def head_local(q):
     d = U(d, ell(q, (0, -4.7, -0.6), (3.0, 2.5, 2.05)), 1.3)               # projecting muzzle
     d = U(d, ell(q, (0, -4.9, 0.75), (1.35, 1.7, 1.0)), 1.0)                # nose bridge
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 1.35, -5.95, -1.0), (1.70, 1.35, 1.35)), 0.9)  # whisker pads
-    return U(d, ell(q, (0, -4.8, -2.4), (2.2, 1.6, 1.25)), 0.8)            # chin
+        d = U(d, ell(q, (s * 1.60, -5.75, -1.05), (2.00, 1.65, 1.60)), 0.75)  # whisker pads
+    for s in (-1, 1):
+        d = U(d, ell(q, (s * 3.7, -3.5, -1.7), (2.3, 2.3, 2.0)), 1.2)       # cheek pouches
+    return U(d, ell(q, (0, -5.0, -2.55), (1.9, 1.65, 1.25)), 0.7)            # chin
 
 
-EYE_X, EYE_Z = 3.2, 1.05
+EYE_X, EYE_Z = 3.2, 1.18
 NOSE_Z = 0.95
 MOUTH_Z = -1.55
 
@@ -160,24 +162,25 @@ def head_full(q):
 
 
 def f_trunk(p):
-    d = ell(p, (0, 0.2, 4.35), (7.7, 8.8, 4.55))                           # belly
-    d = U(d, ell(p, (0, -6.4, 4.0), (6.4, 5.6, 3.8)), 2.4)                 # hips
-    d = U(d, ell(p, (0, 6.6, 6.5), (7.1, 5.6, 5.3)), 2.4)                  # chest
-    return U(d, ell(p, (0, 8.4, 9.6), (6.2, 5.2, 4.9)), 2.2)               # neck
+    d = ell(p, (0, 0.6, 4.95), (7.8, 8.0, 5.0))                            # back and flanks
+    d = U(d, ell(p, (0, -6.8, 5.0), (6.2, 5.4, 3.6), rot("X", -17)), 2.6)   # hips tip upward
+    d = U(d, ell(p, (0, -3.4, 6.2), (6.4, 5.6, 4.6)), 2.6)                 # round tummy
+    d = U(d, ell(p, (0, 6.9, 7.4), (7.0, 5.5, 5.7)), 2.4)                  # chest
+    return U(d, ell(p, (0, 8.7, 10.8), (6.2, 5.2, 4.9)), 2.2)               # neck
 
 
 def f_core(p):
     d = f_trunk(p)
     for s in (-1, 1):
         d = U(d, f_leg(s)(p), 2.0)
-        d = U(d, cap(p, (s * 4.6, 6.4, 7.4), (s * 5.7, 3.2, 7.0), 2.3, 1.7), 1.8)   # shoulder
-    d = U(d, ell(p, (-0.4, -11.6, 2.3), (2.9, 5.6, 2.1), rot("Z", -6)), 1.6)  # paddle tail
+        d = U(d, cap(p, (s * 4.6, 6.4, 8.6), (s * 5.7, 3.2, 8.2), 2.3, 1.7), 1.8)   # shoulder
+    d = U(d, ell(p, (-0.3, -11.2, 2.9), (2.9, 4.9, 1.9), rot("Z", -4) @ rot("X", -11)), 1.3)  # paddle tail
     d = np.maximum(d, -(p[..., 2] - 0.12))                                  # sits flat
     return U(d, head_full(HEAD.inv(p)), 1.9)
 
 
 TOES = [(-1.62, 1.95), (-0.58, 2.72), (0.58, 2.72), (1.62, 1.95)]
-HAND = {s: np.array([s * 3.95, -1.1, 9.3]) for s in (-1, 1)}
+HAND = {s: np.array([s * 3.95, -1.1, 10.95]) for s in (-1, 1)}
 
 
 def f_leg(s):
@@ -189,12 +192,12 @@ def f_leg(s):
         d = U(d, ell(q, (0, 0.4, -1.5), (2.1, 1.7, 2.35)), 1.4)
         for x, z in TOES:                                                  # soft bulge under each toe
             d = U(d, ell(q, (x, -0.55, z + 0.1), (0.72, 0.75, 0.8)), 0.45)
-        d = U(d, cap(p, F.to((0, 1.4, -1.6)), (s * 4.0, -7.2, 4.1), 2.0, 3.0), 1.3)
-        return U(d, ell(p, (s * 4.0, -7.0, 4.1), (3.0, 4.4, 3.2)), 1.6)
+        d = U(d, cap(p, F.to((0, 1.4, -1.6)), (s * 4.0, -7.4, 5.4), 2.0, 2.9), 1.3)
+        return U(d, ell(p, (s * 4.1, -8.2, 5.2), (3.0, 4.6, 3.0), rot("X", -18)), 1.7)
     return f
 
 
-ELBOW = {s: np.array([s * 6.0, 1.7, 6.7]) for s in (-1, 1)}
+ELBOW = {s: np.array([s * 6.0, 1.7, 7.9]) for s in (-1, 1)}
 
 
 def fingers(s, p):
@@ -211,7 +214,7 @@ def fingers(s, p):
 
 def f_arm(s):
     h = HAND[s]
-    shoulder = (s * 5.3, 5.3, 7.3)
+    shoulder = (s * 5.3, 5.3, 8.5)
 
     def f(p):
         d = U(cap(p, shoulder, ELBOW[s], 2.1, 1.95), cap(p, ELBOW[s], h + (s * 0.4, 0.3, -0.1), 1.95, 1.6), 0.8)
@@ -440,8 +443,8 @@ M_FUR = hair_mat()
 
 # ------------------------------------------------------------------ build shapes
 H = 0.17
-core = mesh_from_sdf("Body", f_core, (-10.5, -19.5, -0.4), (10.5, 16, 20.5), H, 26000, M_SKIN, C_BODY)
-ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, -4.4, 3.8), (s * 5 + 4.6, 9, 13.5),
+core = mesh_from_sdf("Body", f_core, (-10.5, -19.5, -0.4), (10.5, 16, 21.5), H, 26000, M_SKIN, C_BODY)
+ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, -4.4, 4.8), (s * 5 + 4.6, 9, 14.8),
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 2400, M_STONE, C_FACE)
 
@@ -529,7 +532,7 @@ def nzv(P, scale, seed=0.0):
 
 def neck_height(P):
     face = 1 - smooth01(-5.5, -1.8, HEAD.inv(P)[:, 1])                       # cream reaches lower on the chin
-    return P[:, 2] - (12.5 - 0.22 * (P[:, 1] - 2.8) - 1.3 * face)
+    return P[:, 2] - (13.7 - 0.22 * (P[:, 1] - 2.8) - 1.3 * face)
 
 
 def headness(P, shift=0.0):
@@ -544,7 +547,7 @@ def core_colors(P, jitter=0.0):
     low = 1 - smooth01(0.2, 7.0, neck_height(P) + jitter)                           # tan ring above the neckline
     back = smooth01(-4.2, 1.0, q[:, 1])
     jaw = 0.85 * (1 - smooth01(-4.4, 0.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
-    ring = 0.72 * (1 - smooth01(-4.0, -1.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # chin, jaw and nape alike
+    ring = 0.62 * (1 - smooth01(-4.0, -1.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # chin, jaw and nape alike
     t = np.maximum(low * (0.55 + 0.65 * back) + 0.42 * smooth01(1, 5, q[:, 1]), ring)
     t = np.clip(t, 0, 1)[:, None]
     eye = np.min([np.linalg.norm((q - EYE_L[s]) * (0.85, 1, 1), axis=1) for s in (-1, 1)], axis=0)
@@ -872,7 +875,7 @@ def area_light(name, loc, power, size, color):
 
 area_light("Key softbox", (-30, -36, 68), 56000, 46, (1.0, 0.97, 0.94))
 area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
-area_light("Warm bounce", (6, -62, 24), 8500, 36, (1.0, 0.80, 0.63))
+area_light("Warm bounce", (6, -62, 24), 13000, 36, (1.0, 0.80, 0.63))
 area_light("Rim softbox", (30, 50, 52), 11000, 48, (1.0, 0.95, 0.9))
 
 cam = bpy.data.cameras.new("Hero Camera")
@@ -924,16 +927,16 @@ def setup(view):
     rd = scene.render
     rd.use_border = rd.use_crop_to_border = view in CLOSE
     if view in CLOSE:                                                     # zoomed part of the hero shot
-        aim(33, 11, 80, (0.0, -1.6, 8.2), lens=84, fstop=0.42)
+        aim(33, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
         rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = border(*CLOSE[view])
         size, cy.samples = (1800, 1500), (48 if FINAL else 20)
     elif view == "hero":
-        aim(33, 11, 80, (0.0, -1.6, 8.2), lens=84, fstop=0.42)
+        aim(33, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
         size, cy.samples = ((1440, 1200), 48) if FINAL else ((800, 667), 16)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
         backdrop.rotation_euler.z = math.radians(az - 30)
-        aim(az, el, 120, (0, -1.6, 9), ortho=35)
+        aim(az, el, 120, (0, -1.4, 9.8), ortho=38)
         size, cy.samples = ((640, 640), 32) if FINAL else ((420, 420), 12)
     scene.render.resolution_x, scene.render.resolution_y = size
 
