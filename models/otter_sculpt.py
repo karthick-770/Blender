@@ -75,7 +75,7 @@ class Frame:
         return (np.asarray(p, float) - self.c) @ self.R
 
 
-HEAD = Frame((0, 8.6, 14.3), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
+HEAD = Frame((0, 8.6, 14.3), rot("Z", 12) @ rot("X", -17) @ rot("Y", 4))
 FOOT = {s: Frame((s * 6.2, -14.0, 7.5), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
 HEART = Frame((0.0, -1.7, 11.4), rot("Z", 5) @ rot("X", -30))
 
@@ -109,19 +109,19 @@ def SUB(a, b, k):
 
 def head_local(q):
     d = ell(q, (0, 0.7, 0.75), (5.45, 5.2, 4.35))                            # low, broad cranium
-    d = U(d, ell(q, (0, 4.0, -0.8), (5.0, 3.6, 3.8)), 1.6)                 # back of the skull runs into the neck
+    d = U(d, ell(q, (0, 3.4, -0.7), (5.7, 4.1, 4.6)), 2.4)                 # back of the skull runs into the neck
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 3.1, -1.2, -1.4), (3.45, 3.9, 2.9)), 1.5)     # full cheeks, widest below the eyes
+        d = U(d, ell(q, (s * 3.1, -1.2, -1.4), (3.45, 4.0, 3.0)), 2.6)     # full cheeks, widest below the eyes
     d = U(d, ell(q, (0, -2.8, 1.1), (2.5, 3.0, 1.8)), 1.6)                 # forehead slopes down to the nose
     for s in (-1, 1):
         d = U(d, ell(q, (s * 2.7, -2.0, 1.9), (1.9, 1.7, 0.9)), 1.8)       # brow
-    d = U(d, ell(q, (0, -4.7, -0.6), (3.0, 2.5, 2.05)), 1.3)               # projecting muzzle
+    d = U(d, ell(q, (0, -4.7, -0.6), (3.0, 2.4, 2.0)), 2.2)               # projecting muzzle
     d = U(d, ell(q, (0, -4.9, 0.75), (1.35, 1.7, 1.0)), 1.0)                # nose bridge
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 1.60, -5.75, -1.05), (2.00, 1.65, 1.60)), 0.75)  # whisker pads
+        d = U(d, ell(q, (s * 1.50, -5.55, -1.10), (1.95, 1.60, 1.55)), 1.4)  # whisker pads
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 3.7, -3.5, -1.7), (2.3, 2.3, 2.0)), 1.2)       # cheek pouches
-    return U(d, ell(q, (0, -5.0, -2.55), (1.9, 1.65, 1.25)), 0.7)            # chin
+        d = U(d, ell(q, (s * 3.3, -3.3, -1.6), (2.4, 2.4, 2.1)), 2.6)       # cheek pouches
+    return U(d, ell(q, (0, -5.0, -2.55), (1.9, 1.6, 1.25)), 1.3)            # chin
 
 
 EYE_X, EYE_Z = 3.2, 1.18
@@ -155,7 +155,7 @@ def mouth(q):
 def head_full(q):
     d = head_local(q)
     for s in (-1, 1):
-        d = SUB(d, ell(q, EYE_L[s] + (-s * 0.15, -0.35, 0), (1.25, 0.66, 1.10)), 0.75)   # soft socket
+        d = SUB(d, ell(q, EYE_L[s] + (-s * 0.15, -0.35, 0), (1.20, 0.52, 1.05)), 1.0)   # soft socket
         d = SUB(d, ell(q, EYE_L[s] + (0, 0.0, 0), (0.70, 0.62, 0.70)), 0.35)
     d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.5), front(0, NOSE_Z - 1.0) + (0, -0.05, 0), 0.10, 0.10), 0.22)   # philtrum
     return SUB(d, mouth(q), 0.10)
@@ -166,7 +166,7 @@ def f_trunk(p):
     d = U(d, ell(p, (0, -6.8, 5.0), (6.2, 5.4, 3.6), rot("X", -17)), 2.6)   # hips tip upward
     d = U(d, ell(p, (0, -3.4, 6.2), (6.4, 5.6, 4.6)), 2.6)                 # round tummy
     d = U(d, ell(p, (0, 6.9, 7.4), (7.0, 5.5, 5.7)), 2.4)                  # chest
-    return U(d, ell(p, (0, 8.7, 10.8), (6.2, 5.2, 4.9)), 2.2)               # neck
+    return U(d, ell(p, (0, 8.7, 10.8), (6.5, 5.3, 5.0)), 2.2)               # neck
 
 
 def f_core(p):
@@ -485,7 +485,7 @@ for s in (-1, 1):
     base = march(lambda q: f_core(HEAD.to(q)), (s * 12, 0.7, -0.5), (-s, 0, 0))
     fr = Frame(HEAD.to(base + (s * 0.66, 0, 0)), HEAD.R @ rot("Z", s * 38) @ rot("Y", s * 8))
     mesh_from_sdf("Ear.L" if s < 0 else "Ear.R", (lambda q, s=s: f_ear(q * np.array([s, 1, 1]))),
-                  (-2, -1.6, -2), (2, 1.6, 2), 0.07, 1600, M_EAR, C_FACE, frame=fr)
+                  (-2, -1.6, -2), (2, 1.6, 2), 0.07, 1600, M_EAR, C_FACE, frame=Frame(fr.c + HEAD.dir((s * 0.06, 0, 0.12)), fr.R))
 
 for s in (-1, 1):
     for i, (x, z) in enumerate(TOES):
@@ -548,7 +548,7 @@ def core_colors(P, jitter=0.0):
     back = smooth01(-4.2, 1.0, q[:, 1])
     jaw = 0.85 * (1 - smooth01(-4.4, 0.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
     ring = 0.62 * (1 - smooth01(-4.0, -1.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # chin, jaw and nape alike
-    t = np.maximum(low * (0.55 + 0.65 * back) + 0.42 * smooth01(1, 5, q[:, 1]), ring)
+    t = np.maximum(low * (0.55 + 0.65 * back) + 0.62 * smooth01(-1, 4, q[:, 1]), ring)
     t = np.clip(t, 0, 1)[:, None]
     eye = np.min([np.linalg.norm((q - EYE_L[s]) * (0.85, 1, 1), axis=1) for s in (-1, 1)], axis=0)
     g = np.maximum(jaw, 0.42 * (1 - smooth01(0.65, 1.6, eye)))[:, None]
@@ -710,6 +710,17 @@ def fur_nodes(children_render, children_view):
 GROUP = fur_nodes(CHILDREN, 3)
 
 
+def fur_by_color(P, N, pts, cols, radius, spread, clump):
+    """One fur object per colour zone: Solid view can only show a single colour per object."""
+    lum = cols[:, -1] @ (0.2126, 0.7152, 0.0722)
+    zone = np.digitize(lum, (0.14, 0.30, 0.56))
+    for i, nm in enumerate(("Body", "Neck", "Cheeks", "Face")):
+        k = zone == i
+        if not k.any():                                                   # Blender crashes on empty curves
+            continue
+        fur_object(f"Fur {nm}", P[k], N[k], pts[k], cols[k], radius[k], spread[k], clump[k])
+
+
 def fur_object(name, P, N, pts, cols, radius, spread, clump):
     n = len(P)
     cu = bpy.data.hair_curves.new(name)
@@ -730,7 +741,10 @@ def fur_object(name, P, N, pts, cols, radius, spread, clump):
     for nm, val in (("spread", spread), ("clump", clump)):
         a = cu.attributes.new(nm, "FLOAT", "CURVE")
         a.data.foreach_set("value", np.broadcast_to(val, n).astype(np.float32).copy())
-    cu.materials.append(M_FUR)
+    m = M_FUR.copy()
+    m.name = name
+    m.diffuse_color = (*np.clip(cols[:, 2:5].mean((0, 1)), 0, 1), 1)
+    cu.materials.append(m)
     ob = bpy.data.objects.new(name, cu)
     C_FUR.objects.link(ob)
     ob.modifiers.new("Tuft Fur", "NODES").node_group = GROUP
@@ -806,8 +820,8 @@ c0, c1 = c0 * under, c1 * under
 w = foot[:, None]
 c0, c1 = c0 * (1 - w) + PAW * w, c1 * (1 - w) + PAW_TIP * w
 amt = np.clip(rng.normal(0.50, 0.17, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
-fur_object("Fur Body + Head", P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot,
-           0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot)
+fur_by_color(P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot,
+             0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot)
 
 # --- arms and paws
 FORE_TIP = lin("B4734A")                                                    # sunlit golden forearm tufts
@@ -827,7 +841,7 @@ for s, ob in ARMS.items():
     w = paw[:, None]
     amt = np.clip(rng.normal(0.65, 0.25, len(P)), 0.15, 1) * (1 - 0.4 * paw)
     shade = 1 - 0.60 * crease(s, P)[:, None]
-    tip = BROWN_TIP * 0.65 + FORE_TIP * 0.35
+    tip = BROWN_TIP * 0.88 + FORE_TIP * 0.12
     fur_object(f"Fur {ob.name}", P, N, pts,
                gradient((BROWN * (1 - w) + PAW * w) * shade, (tip * (1 - w) + PAW_TIP * w) * shade, 0.32, amt),
                0.021 - 0.007 * paw, 0.19 - 0.07 * paw, 0.88 - 0.3 * paw)
@@ -876,7 +890,7 @@ def area_light(name, loc, power, size, color):
 area_light("Key softbox", (-30, -36, 68), 56000, 46, (1.0, 0.97, 0.94))
 area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
 area_light("Warm bounce", (6, -62, 24), 13000, 36, (1.0, 0.80, 0.63))
-area_light("Rim softbox", (30, 50, 52), 11000, 48, (1.0, 0.95, 0.9))
+area_light("Rim softbox", (30, 50, 52), 10000, 48, (1.0, 0.87, 0.74))
 
 cam = bpy.data.cameras.new("Hero Camera")
 camo = bpy.data.objects.new("Hero Camera", cam)
@@ -927,11 +941,11 @@ def setup(view):
     rd = scene.render
     rd.use_border = rd.use_crop_to_border = view in CLOSE
     if view in CLOSE:                                                     # zoomed part of the hero shot
-        aim(33, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
+        aim(28, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
         rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = border(*CLOSE[view])
         size, cy.samples = (1800, 1500), (48 if FINAL else 20)
     elif view == "hero":
-        aim(33, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
+        aim(28, 11, 80, (0.0, -1.6, 9.0), lens=84, fstop=0.42)
         size, cy.samples = ((1440, 1200), 48) if FINAL else ((800, 667), 16)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
@@ -954,4 +968,15 @@ if FINAL:
     scene.unit_settings.length_unit = "MILLIMETERS"
     scene.unit_settings.scale_length = 0.020 / 31.0
     bpy.ops.object.select_all(action="DESELECT")
+    M_SKIN.diffuse_color, M_PAW.diffuse_color = (*lin("5A382A"), 1), (*lin("4A2D22"), 1)
+    for ob in scene.objects:                                              # Solid view colours
+        if getattr(ob.data, "materials", None):
+            ob.color = ob.data.materials[0].diffuse_color
+    for scr in bpy.data.screens:                                          # open on the camera view, in colour
+        for sp in (a.spaces[0] for a in scr.areas if a.type == "VIEW_3D"):
+            sp.shading.color_type = "VERTEX"
+            if scr.name in ("Layout", "Shading"):
+                sp.shading.type = "MATERIAL"
+                sp.shading.use_scene_lights = sp.shading.use_scene_world = True
+                sp.region_3d.view_perspective = "CAMERA"
     bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/otter.blend", compress=True)
