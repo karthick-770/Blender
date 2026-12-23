@@ -1,7 +1,7 @@
 """Cute sea otter holding a heart pebble, built to match the reference sheet.
 
 usage: python otter_sculpt.py OUTDIR draft|final [view ...]
-  views: hero face front right back left top   (final also writes otter.blend)
+  views: hero face hands front right back left top   (final also writes otter.blend)
 needs: bpy 5.x, numpy, scipy, scikit-image
 
 Shapes are signed-distance sculpts (smooth-blended ellipsoids) turned into quad
@@ -75,8 +75,8 @@ class Frame:
 
 
 HEAD = Frame((0, 7.7, 12.7), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
-FOOT = {s: Frame((s * 6.2, -10.6, 6.6), rot("Z", s * 6) @ rot("Y", s * 15) @ rot("X", -13)) for s in (-1, 1)}
-HEART = Frame((0.0, -1.7, 9.6), rot("Z", 5) @ rot("X", -30))
+FOOT = {s: Frame((s * 6.4, -10.6, 5.7), rot("Z", s * 6) @ rot("Y", s * 15) @ rot("X", -13)) for s in (-1, 1)}
+HEART = Frame((0.0, -1.7, 9.75), rot("Z", 5) @ rot("X", -30))
 
 
 # ------------------------------------------------------------------ SDF kit
@@ -182,26 +182,42 @@ def f_leg(s):
     return f
 
 
+ELBOW = {s: np.array([s * 6.0, 1.7, 6.7]) for s in (-1, 1)}
+
+
+def fingers(s, p):
+    """Distance to each of the four chubby fingers."""
+    h, out = HAND[s], []
+    for i in range(4):
+        z = 0.98 - 0.66 * i
+        k = h + HEART.dir((s * 0.80, -0.90 + 0.22 * z * z, z * 0.92))
+        mid = h + HEART.dir((-s * 0.45, -1.22 + 0.28 * z * z, z))
+        tip = h + HEART.dir((-s * (1.45 - 0.2 * z * z), -0.78 + 0.28 * z * z, z * 0.86))
+        out.append(U(cap(p, k, mid, 0.50, 0.54), cap(p, mid, tip, 0.54, 0.44), 0.2))
+    return out
+
+
 def f_arm(s):
     h = HAND[s]
-    shoulder, elbow = (s * 5.2, 5.4, 7.7), (s * 6.1, 2.0, 7.3)
+    shoulder = (s * 5.3, 5.3, 7.3)
 
     def f(p):
-        d = U(cap(p, shoulder, elbow, 2.1, 1.95), cap(p, elbow, h + (s * 0.5, 0.4, 0), 1.95, 1.6), 0.8)
-        d = U(d, ell(p, h, (1.65, 1.6, 1.7)), 0.7)
-        for i in range(4):                                                 # chubby fingers on the pebble
-            z = 1.14 - 0.76 * i
-            k = h + HEART.dir((s * 0.25, -0.95 + 0.30 * z * z, z))
-            mid = h + HEART.dir((-s * 0.75, -1.42 + 0.34 * z * z, z * 0.98))
-            tip = h + HEART.dir((-s * (1.55 - 0.25 * z * z), -0.85 + 0.3 * z * z, z * 0.9))
-            d = U(d, U(cap(p, k, mid, 0.42, 0.47), cap(p, mid, tip, 0.47, 0.40), 0.1), 0.06)
-        return d
+        d = U(cap(p, shoulder, ELBOW[s], 2.1, 1.95), cap(p, ELBOW[s], h + (s * 0.4, 0.3, -0.1), 1.95, 1.6), 0.8)
+        d = U(d, ell(p, h, (1.75, 1.55, 1.70)), 0.8)
+        g = fingers(s, p)
+        return U(d, U(U(g[0], g[1], 0.10), U(g[2], g[3], 0.10), 0.10), 0.22)
     return f
+
+
+def crease(s, p):
+    """1 in the folds between fingers."""
+    g = np.sort(np.stack(fingers(s, p)), axis=0)
+    return (1 - smooth01(0.02, 0.24, g[1] - g[0])) * (1 - smooth01(0.15, 0.45, g[0]))
 
 
 def f_heart(p):
     q = HEART.inv(p) * np.array([1, 1.35, 1])
-    q[..., 0] = np.sqrt(q[..., 0] ** 2 + 0.02)
+    q[..., 0] = np.sqrt(q[..., 0] ** 2 + 0.08)
     return cap(q, (1.42, 0, 0.8), (0.0, 0, -1.65), 1.66, 1.0) * 0.8
 
 
@@ -350,18 +366,18 @@ def stone():
     n.inputs["Roughness"].default_value = 0.75
     r = N.new("ShaderNodeValToRGB")
     e = r.color_ramp.elements
-    e[0].position, e[0].color = 0.32, (*lin("6F6D6C"), 1)
-    e[1].position, e[1].color = 0.70, (*lin("9C9997"), 1)
+    e[0].position, e[0].color = 0.32, (*lin("6B6866"), 1)
+    e[1].position, e[1].color = 0.70, (*lin("A6A3A0"), 1)
     v = N.new("ShaderNodeTexVoronoi")                                       # pale mineral flecks
     v.inputs["Scale"].default_value = 4.2
     mr = N.new("ShaderNodeMapRange")
-    for k, x in (("From Min", 0.10), ("From Max", 0.22), ("To Min", 0.55), ("To Max", 0.0)):
+    for k, x in (("From Min", 0.10), ("From Max", 0.22), ("To Min", 0.42), ("To Max", 0.0)):
         mr.inputs[k].default_value = x
     mix = N.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     mix.inputs[7].default_value = (*lin("BDB9B5"), 1)
     bp = N.new("ShaderNodeBump")
-    bp.inputs["Distance"].default_value = 0.05
+    bp.inputs["Distance"].default_value = 0.10
     for t in (n, v):
         L.new(tc.outputs["Object"], t.inputs["Vector"])
     L.new(n.outputs["Fac"], r.inputs["Fac"])
@@ -415,7 +431,7 @@ H = 0.17
 core = mesh_from_sdf("Body", f_core, (-9, -16, -0.4), (9, 15, 20), H, 16000, M_SKIN, C_BODY)
 LEGS = {s: mesh_from_sdf("Leg.L" if s < 0 else "Leg.R", f_leg(s), (s * 5.4 - 5.2, -14.5, -0.5), (s * 5.4 + 5.2, 1, 11),
                          H, 4000, M_PAW, C_BODY) for s in (-1, 1)}
-ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, -4, 5), (s * 5 + 4.6, 9, 13.5),
+ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, -4.4, 3.8), (s * 5 + 4.6, 9, 13.5),
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 2400, M_STONE, C_FACE)
 
@@ -748,6 +764,9 @@ len_h *= (0.45 + 0.55 * smooth01(0.8, 1.9, eye_d)) * (0.45 + 0.55 * smooth01(0.6
 length = (1.15 * (1 - h) + 1.15 * len_h * h) * rng.uniform(0.8, 1.2, len(P))
 pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + 0.42 * h, wander=0.22, curl=0.08)
 c0, c1 = core_colors(P, rng.normal(0, 0.95, len(P)))
+near = np.min([f_heart(P), f_arm(-1)(P), f_arm(1)(P)], axis=0)
+under = (1 - 0.58 * (1 - smooth01(0.0, 1.9, near)) * (1 - 0.6 * h))[:, None]
+c0, c1 = c0 * under, c1 * under
 amt = np.clip(rng.normal(0.46, 0.25, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
 fur_object("Fur Body + Head", P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h,
            0.18 * (1 - h) + 0.16 * h, 0.90 * (1 - h) + 0.76 * h)
@@ -774,27 +793,40 @@ for s, ob in LEGS.items():
                0.021 - 0.004 * footn, 0.19 - 0.04 * footn, 0.88 * (1 - 0.35 * footn))
 
 # --- arms and paws
+FORE_TIP = lin("B4734A")                                                    # sunlit golden forearm tufts
 for s, ob in ARMS.items():
-    paint(ob, lambda P: np.broadcast_to(PAW * 0.95, P.shape))
-    P, N = scatter(ob, 78 * D)
-    keep = (f_core(P) > -0.25) & (f_heart(P) > 0.10)
+    paint(ob, lambda P: PAW * (0.95 - 0.60 * crease(s, P)[:, None]))
+    P, N = scatter(ob, 135 * D)
+    keep = (f_core(P) > -0.25) & (f_heart(P) > 0.05)
     P, N = P[keep], N[keep]
-    paw = 1 - smooth01(1.5, 3.9, np.linalg.norm(P - (HAND[s] + HEART.dir((-s * 0.5, -0.5, 0))), axis=1))
-    bare = rng.random(len(P)) > 0.85 * smooth01(0.5, 0.9, paw)             # near-bare fists show the fingers
-    P, N, paw = P[bare], N[bare], paw[bare]
+    paw = 1 - smooth01(1.6, 3.6, np.linalg.norm(P - (HAND[s] + HEART.dir((-s * 0.5, -0.5, 0))), axis=1))
+    keep = rng.random(len(P)) < 0.58 + 0.42 * paw                           # dense velvet on the paw
+    P, N, paw = P[keep], N[keep], paw[keep]
     up_arm = smooth01(1.5, 4.0, P[:, 1])[:, None]
-    flow = (HAND[s] - np.array([s * 6.1, 2.0, 7.3])) * (1 - up_arm) + np.array([s * 0.5, -3.0, -1.2]) * up_arm
+    flow = (HAND[s] - ELBOW[s]) * (1 - up_arm) + np.array([s * 0.5, -3.0, -1.2]) * up_arm
     flow /= np.linalg.norm(flow, axis=1)[:, None]
-    length = (1.1 * (1 - paw) + 0.09 * paw) * rng.uniform(0.8, 1.2, len(P))
-    pts = make_tufts(P, N, flow, length, 0.24, wander=0.22, curl=0.1)
+    length = (1.05 * (1 - paw) ** 1.5 + 0.11) * rng.uniform(0.8, 1.2, len(P))
+    pts = make_tufts(P, N, flow, length, 0.30 - 0.12 * paw, wander=0.22, curl=0.1)
     w = paw[:, None]
-    amt = np.clip(rng.normal(0.6, 0.25, len(P)), 0.15, 1) * (1 - 0.4 * paw)
+    amt = np.clip(rng.normal(0.65, 0.25, len(P)), 0.15, 1) * (1 - 0.4 * paw)
+    shade = 1 - 0.60 * crease(s, P)[:, None]
+    tip = BROWN_TIP * 0.65 + FORE_TIP * 0.35
     fur_object(f"Fur {ob.name}", P, N, pts,
-               gradient(BROWN * (1 - w) + PAW * w, BROWN_TIP * (1 - w) + PAW_TIP * w, 0.32, amt),
-               0.021 - 0.009 * paw, 0.19 - 0.06 * paw, 0.88 - 0.3 * paw)
+               gradient((BROWN * (1 - w) + PAW * w) * shade, (tip * (1 - w) + PAW_TIP * w) * shade, 0.32, amt),
+               0.021 - 0.007 * paw, 0.19 - 0.07 * paw, 0.88 - 0.3 * paw)
 
 # ------------------------------------------------------------------ studio
-M_BG = surface_mat("Backdrop", lin("D3C8C2"), rough=0.95, spec=0.05)
+M_BG = surface_mat("Backdrop", lin("DED1C9"), rough=0.95, spec=0.05)
+bg_n, bg_l = M_BG.node_tree.nodes, M_BG.node_tree.links                   # darker near the lights, lighter far back = even tone
+crd, dot, rng_n, mixc = (bg_n.new(t) for t in ("ShaderNodeTexCoord", "ShaderNodeVectorMath", "ShaderNodeMapRange", "ShaderNodeMix"))
+mixc.data_type, dot.operation = "RGBA", "DOT_PRODUCT"
+mixc.inputs[6].default_value, mixc.inputs[7].default_value = (*(lin("F6EAE3") * 0.33), 1), (*(lin("F6EAE3") * 0.59), 1)
+dot.inputs[1].default_value = (-math.sin(math.radians(30)), math.cos(math.radians(30)), 0)
+rng_n.inputs["From Min"].default_value, rng_n.inputs["From Max"].default_value = 0, 55
+bg_l.new(crd.outputs["Object"], dot.inputs[0])
+bg_l.new(dot.outputs["Value"], rng_n.inputs["Value"])
+bg_l.new(rng_n.outputs["Result"], mixc.inputs[0])
+bg_l.new(mixc.outputs[2], bg_n["Principled BSDF"].inputs["Base Color"])
 prof = [(-300, 0), (60, 0)] + [(60 + 70 * math.sin(a), 70 - 70 * math.cos(a)) for a in np.linspace(0.1, math.pi / 2, 14)]
 prof.append((130, 400))
 me = bpy.data.meshes.new("Backdrop")
@@ -812,7 +844,7 @@ scene.world = world
 world.use_nodes = True
 bgn = world.node_tree.nodes["Background"]
 bgn.inputs["Color"].default_value = (*lin("E8E0DB"), 1)
-bgn.inputs["Strength"].default_value = 0.80
+bgn.inputs["Strength"].default_value = 0.62
 
 
 def area_light(name, loc, power, size, color):
@@ -824,10 +856,10 @@ def area_light(name, loc, power, size, color):
     C_STUDIO.objects.link(ob)
 
 
-area_light("Key softbox", (-30, -45, 58), 42000, 34, (1.0, 0.97, 0.94))
-area_light("Fill softbox", (60, -40, 28), 9000, 50, (1.0, 0.95, 0.92))
-area_light("Warm bounce", (6, -48, 3), 6500, 36, (1.0, 0.78, 0.60))
-area_light("Rim softbox", (34, 48, 40), 22000, 30, (1.0, 0.95, 0.9))
+area_light("Key softbox", (-30, -36, 68), 60000, 46, (1.0, 0.97, 0.94))
+area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
+area_light("Warm bounce", (6, -48, 3), 6000, 36, (1.0, 0.80, 0.63))
+area_light("Rim softbox", (30, 50, 52), 11000, 48, (1.0, 0.95, 0.9))
 
 cam = bpy.data.cameras.new("Hero Camera")
 camo = bpy.data.objects.new("Hero Camera", cam)
@@ -845,7 +877,7 @@ cy.sample_clamp_indirect = 6
 scene.cycles_curves.shape = "RIBBONS"
 scene.render.use_persistent_data = True
 scene.view_settings.view_transform = "Standard"
-scene.view_settings.exposure = 0.30
+scene.view_settings.exposure = 0.50
 
 
 def aim(az, el, dist, target, lens=None, ortho=None, fstop=None):
@@ -864,17 +896,20 @@ def aim(az, el, dist, target, lens=None, ortho=None, fstop=None):
         cam.dof.aperture_fstop = fstop
 
 
+CLOSE = {"face": (0.406, 0.856, 0.504, 0.903), "hands": (0.294, 0.769, 0.351, 0.678)}
+
+
 def setup(view):
     backdrop.rotation_euler.z = 0
     rd = scene.render
-    rd.use_border = rd.use_crop_to_border = view == "face"
-    if view == "face":                                                     # zoomed part of the hero shot
+    rd.use_border = rd.use_crop_to_border = view in CLOSE
+    if view in CLOSE:                                                     # zoomed part of the hero shot
         aim(33, 11, 74, (0.0, -0.6, 8.2), lens=84, fstop=0.42)
-        rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = 0.406, 0.856, 0.504, 0.903
-        size, cy.samples = (1800, 1500), (72 if FINAL else 20)
+        rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = CLOSE[view]
+        size, cy.samples = (1800, 1500), (48 if FINAL else 20)
     elif view == "hero":
         aim(33, 11, 74, (0.0, -0.6, 8.2), lens=84, fstop=0.42)
-        size, cy.samples = ((1440, 1200), 72) if FINAL else ((800, 667), 16)
+        size, cy.samples = ((1440, 1200), 48) if FINAL else ((800, 667), 16)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
         backdrop.rotation_euler.z = math.radians(az - 30)
