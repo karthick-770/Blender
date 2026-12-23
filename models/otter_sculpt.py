@@ -174,6 +174,10 @@ def head_full(q):
         d = U(d, ell(q, EYE_L[s] + (-s * 0.75, 0.10, -0.80), (1.15, 0.62, 0.50), rot("Y", s * 38)), 0.45)   # muzzle side tucks over the inner corner
         d = SUB(d, ell(q, EYE_C[s], (EYE_R + 0.03,) * 3), 0.10)
     d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.4), front(0, NOSE_Z - 1.2) + (0, -0.05, 0), 0.07, 0.09), 0.26)   # groove from nose to mouth
+    for s in (-1, 1):                                                       # fur bed that the nose rests in
+        d = U(d, ell(q, HEAD.inv(NOSE_F.to((s * 1.12, 0.32, -0.78))), (0.78, 0.85, 0.50)), 0.40)
+    d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.4), front(0, NOSE_Z - 1.2) + (0, -0.12, 0), 0.12, 0.15), 0.22)
+    d = SUB(d, ell(NOSE_F.inv(HEAD.to(q)) / NOSE_SIZE, (0, -0.55, 0.05), (1.40, 0.90, 0.75)) * NOSE_SIZE, 0.05)     # hollow behind the nostrils, hidden by the nose
     return SUB(d, mouth(q), 0.10)
 
 
@@ -264,26 +268,85 @@ def smax(ds, k):
     return out
 
 
-NOSE_LINE = ((0, -1.00, -0.08), (0, -0.93, -0.50), (0, -0.74, -1.30))
+def outline(points, steps=12, reach=3.6, n=241):
+    """Smooth closed curve through traced points, as a signed 2D distance function (looked up from a fine table)."""
+    P = np.array(points, float)
+    A, B, C, D = np.roll(P, 1, 0), P, np.roll(P, -1, 0), np.roll(P, -2, 0)
+    t = (np.arange(steps) / steps)[:, None, None]
+    V = 0.5 * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t ** 2 + (3 * B - A - 3 * C + D) * t ** 3)
+    V = V.transpose(1, 0, 2).reshape(-1, 2)
+    g = np.linspace(-reach, reach, n)
+    u, v = np.meshgrid(g, g, indexing="ij")
+    best, inside = np.full(u.shape, 1e9), np.zeros(u.shape, bool)
+    for (ax, ay), (bx, by) in zip(V, np.roll(V, -1, 0)):
+        ex, ey, wx, wy = bx - ax, by - ay, u - ax, v - ay
+        h = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey + 1e-12), 0, 1)
+        best = np.minimum(best, (wx - ex * h) ** 2 + (wy - ey * h) ** 2)
+        if ay != by:
+            inside ^= ((ay > v) != (by > v)) & (u < (bx - ax) * (v - ay) / (by - ay) + ax)
+    table = np.where(inside, -1, 1) * np.sqrt(best)
+    k = np.array([1, 4, 6, 4, 1]) / 16
+    for _ in range(3):                                                      # take the pixel corners off
+        for axis in (0, 1):
+            pad = np.pad(table, [(2, 2) if a == axis else (0, 0) for a in (0, 1)], mode="reflect", reflect_type="odd")
+            table = sum(w * np.take(pad, np.arange(n) + o, axis) for o, w in enumerate(k))
+
+    def f(a, b):
+        a, b = ((np.clip(c, -reach, reach - 1e-6) + reach) * (n - 1) / (2 * reach) for c in (a, b))
+        i, j = np.minimum(a.astype(int), n - 2), np.minimum(b.astype(int), n - 2)
+        a, b = a - i, b - j
+        return (table[i, j] * (1 - a) + table[i + 1, j] * a) * (1 - b) + (table[i, j + 1] * (1 - a) + table[i + 1, j + 1] * a) * b
+    return f
+
+
+# Traced on a pixel grid laid over the reference sheet: front view (half, then mirrored) and right side view.
+_half = [(0, 84), (4, 84.5), (7.5, 85.7), (11.2, 88.0), (13.4, 90.4), (15.0, 94), (15.9, 97), (15.9, 99), (14.6, 100.3),
+         (11.2, 101.0), (7.8, 102.4), (6.2, 104.8), (3.8, 107.6), (1.4, 109), (0, 109.3)]
+_px = 1 / 9.77
+NOSE_FRONT = outline([(a * _px, (98.5 - b) * _px) for a, b in _half] + [(-a * _px, (98.5 - b) * _px) for a, b in _half[-2:0:-1]])
+_side = [(1155.4, 115.6), (1154.0, 112.5), (1154.3, 108), (1155.0, 104), (1156.0, 100.8), (1157.8, 98.6), (1160.4, 97.3), (1164, 97),
+         (1170, 97.2), (1174, 98.4), (1173.2, 101), (1171.6, 105), (1169.4, 108.6), (1166, 111.1), (1163, 111.8), (1160, 111.6), (1157.8, 113.4)]
+NOSE_SIDE = outline([((a - 1154) * 0.12 - 1.15, (115.6 - b) * 0.13 - 1.07) for a, b in _side])
+
+
+_dome_x, _dome_z = np.array([(a * _px, (98.5 - b) * _px) for a, b in _half[:7]]).T
+NOSE_SIZE = 0.93
+SIDE_FIT = 0.84
 
 
 def f_nose(q):
-    """Domed on top, widest at the nostrils, closing to a small point; from the side a wedge with a rounded peak."""
-    x, y, z = np.sqrt(q[..., 0] ** 2 + 0.01), q[..., 1], q[..., 2]
-    dome = (np.sqrt((x / 1.36) ** 2 + ((z + 0.12) / 1.32) ** 2) - 1) * 1.15
-    front_face = (-y - 0.16 * z - 1.02 + 0.26 * x ** 2) * 0.88              # lip end forward, leaning back to the peak
-    top = (z - 0.30 * y - 1.36 + 0.24 * x ** 2) * 0.90
-    under = (0.66 * y - 0.66 * z - 0.66)                                    # underside climbs toward the cheek
-    lower = (0.80 * x - 0.60 * z - 0.90)                                    # sides close to the point
-    d = smax([dome, front_face, top, under, lower, -z - 1.42, y - 1.3], 0.40)
-    for s in (-1, 1):
-        d = U(d, ell(q, (s * 0.96, -0.42, -0.10), (0.46, 0.52, 0.40), rot("Y", s * 12)), 0.34)       # nostril wings
-    for s in (-1, 1):                                                       # comma: deep inside, thinning outward and down
-        d = SUB(d, ell(q, (s * 0.53, -1.05, -0.20), (0.22, 0.60, 0.29), rot("Y", s * 22)), 0.10)
-        d = SUB(d, cap(q, (s * 0.60, -0.98, -0.36), (s * 1.20, -0.62, -0.50), 0.13, 0.07), 0.12)
-    for a, b in zip(NOSE_LINE, NOSE_LINE[1:]):
-        d = SUB(d, cap(q, a, b, 0.045, 0.045), 0.10)                        # fine centre line
+    """The solid whose front, side and top outlines are the traced ones. Local axes are upright: -Y forward, +Z up."""
+    q = np.asarray(q, float) / NOSE_SIZE
+    far = np.linalg.norm(q, axis=-1)
+    d = far - 2.3
+    near = far < 3.2
+    if near.any():
+        d[near] = _nose_near(q[near])
+    return d * NOSE_SIZE
+
+
+def nose_solid(q):
+    """The nose before the nostrils are cut."""
+    x, y, z = q[..., 0], q[..., 1], q[..., 2]
+    ax = np.sqrt(x ** 2 + 0.004)
+    zf = z + 0.13 * (y + 0.4)
+    front_view = NOSE_FRONT(x, zf) - 0.08
+    crown = np.maximum(np.interp(ax, _dome_x, _dome_z), 0.30) / _dome_z[0]      # every slice is the side outline, shrunk to the dome above it
+    zs = np.where(z > -0.1, (z + 0.1) / crown * SIDE_FIT - 0.1, z)
+    side_view = (NOSE_SIDE(y + 0.24 * ax ** 2, zs) - 0.03) * (0.35 + 0.65 * crown)      # the front falls back toward the sides
+    top_view = (np.sqrt((ax / 1.86) ** 2 + ((y - 0.45) / 1.72) ** 2) - 1) * 1.5
+    d = smax([front_view, side_view, top_view], 0.24)
+    for s in (-1, 1):                                                       # wing: a round lobe behind the nostril
+        d = U(d, ell(q, (s * 0.98, 0.16, 0.26), (0.68, 0.70, 0.62)), 0.35)
     return d
+
+
+def _nose_near(q):
+    d = nose_solid(q)
+    for s in (-1, 1):                                                       # nostril: one comma, deep and round beside the centre column, fading out in front of the wing
+        d = SUB(d, cap(q, (s * 0.92, -1.05, 0.06), (s * 1.75, -0.74, -0.14), 0.37, 0.32), 0.24)
+        d = SUB(d, cap(q, (s * 0.78, -1.10, 0.06), (s * 1.02, -0.24, 0.08), 0.33, 0.26), 0.11)
+    return SUB(d, cap(q, (0, -1.10, 0.28), (0, -1.16, -1.00), 0.045, 0.045), 0.08)                              # fine centre line
 
 
 def f_ear(q):                                                              # local: -Y opens forward
@@ -293,7 +356,7 @@ def f_ear(q):                                                              # loc
     return U(d, ell(q, (-0.2, -0.12, -0.45), (0.45, 0.35, 0.5)), 0.25)
 
 
-NOSE_F = Frame(HEAD.to(front(0, NOSE_Z) + (0, 0.16, 0)), HEAD.R @ rot("X", -8))
+NOSE_F = Frame(HEAD.to(front(0, NOSE_Z) + (0, 0.30, 0)), rot("Z", 7))                 # upright, like the traced views
 
 
 # ------------------------------------------------------------------ meshing
@@ -410,12 +473,18 @@ def surface_mat(name, color=None, rough=0.6, spec=0.3, attr=None, coat=0.0, bump
         L.new(a.outputs["Color"], b.inputs["Base Color"])
     prev = None
     for kind, scale, dist in bumps:
-        t = N.new("ShaderNodeTexVoronoi" if kind == "pores" else "ShaderNodeTexNoise")
+        t = N.new("ShaderNodeTexVoronoi" if kind in ("pores", "pits") else "ShaderNodeTexNoise")
         t.inputs["Scale"].default_value = scale
         L.new(tc.outputs["Object"], t.inputs["Vector"])
         bp = N.new("ShaderNodeBump")
         bp.inputs["Distance"].default_value = dist
-        L.new(t.outputs["Distance" if kind == "pores" else "Fac"], bp.inputs["Height"])
+        height = t.outputs["Fac" if kind == "noise" else "Distance"]
+        if kind == "pits":                                                  # small separate dimples
+            ramp_ = N.new("ShaderNodeMapRange")
+            ramp_.inputs["From Min"].default_value, ramp_.inputs["From Max"].default_value = 0.08, 0.22
+            L.new(height, ramp_.inputs["Value"])
+            height = ramp_.outputs["Result"]
+        L.new(height, bp.inputs["Height"])
         if prev:
             L.new(prev.outputs["Normal"], bp.inputs["Normal"])
         prev = bp
@@ -485,8 +554,7 @@ def hair_mat():
 M_SKIN = surface_mat("Skin under fur", attr="col", rough=0.85, spec=0.1)
 M_PAW = surface_mat("Paw skin", attr="col", rough=0.8, spec=0.18, bumps=[("noise", 5, 0.10), ("noise", 14, 0.05)])
 M_PAD = surface_mat("Toe pads", lin("634335"), rough=0.5, spec=0.35, bumps=[("noise", 9, 0.03)], mottled=0.12, sss=0.05)
-M_NOSE = surface_mat("Nose", lin("3E2821"), rough=0.55, spec=0.3, bumps=[("pores", 9, 0.045), ("noise", 12, 0.015)],
-                     mottled=0.10)
+M_NOSE = surface_mat("Nose", attr="col", rough=0.62, spec=0.28, bumps=[("pits", 4.6, 0.07), ("noise", 6, 0.07), ("noise", 16, 0.035)])
 M_EYE = surface_mat("Eye", lin("050302"), rough=0.03, spec=0.35)
 M_GLINT = surface_mat("Eye glint", np.array([0.95, 0.95, 0.95]), rough=0.2)
 M_GLINT.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
@@ -506,7 +574,7 @@ ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 5.0, 
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 7000, M_STONE, C_FACE)
 
-mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.045, 7000, M_NOSE, C_FACE, frame=NOSE_F)
+nose = mesh_from_sdf("Nose", f_nose, (-2.4, -2.1, -2.4), (2.4, 2.1, 2.2), 0.045, 7000, M_NOSE, C_FACE, frame=NOSE_F)
 
 EYE_W = {}
 EAR_W = {}
@@ -900,13 +968,26 @@ def stone_shadow(P):
 
 paint(pebble, stone_shadow)
 
+
+def nose_color(P):
+    """Lighter grey-brown dome, darker toward the point, almost black inside the nostrils."""
+    q = NOSE_F.inv(P) / NOSE_SIZE
+    k = smooth01(0.0, 1.1, q[:, 2] - 0.15 * q[:, 1])[:, None]
+    c = lin("2B1A13") * (1 - k) + lin("5A443C") * k
+    deep = smooth01(0.04, 0.34, -nose_solid(q))
+    line = 0.75 * (1 - smooth01(0.02, 0.08, np.abs(q[:, 0]))) * (1 - smooth01(0.15, 0.35, q[:, 2])) * (q[:, 1] < -0.5)
+    return c * ((1 - 0.93 * deep) * (1 - line))[:, None]
+
+
+paint(nose, nose_color)
+
 # --- head + body
 P, N = scatter(core, 88 * D)
 q, h = HEAD.inv(P), headness(P)
 nose_d = np.linalg.norm(P - NOSE_F.c, axis=1)
 foot, sole, foot_up = foot_masks(P, N)
 keep = (rng.random(len(P)) < 0.58 + 0.42 * np.maximum(h, foot)) & (P[:, 2] > 0.35) & (f_heart(P) > 0.05)   # denser on the head
-keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & ((mouth_rim(q) > 1.03) | (q[:, 1] > -2.5)) & ((groove(q) < 0.6) | (rng.random(len(P)) < 0.12))
+keep &= (f_nose(NOSE_F.inv(P)) > 0.02) & ((mouth_rim(q) > 1.03) | (q[:, 1] > -2.5)) & ((groove(q) < 0.6) | (rng.random(len(P)) < 0.12))
 for s in (-1, 1):
     keep &= np.linalg.norm(P - EYE_W[s], axis=1) > EYE_R + 0.04
     keep &= f_arm(s)(P) > -0.25
