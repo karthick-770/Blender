@@ -7,7 +7,7 @@ needs: bpy 5.x, numpy, scipy, scikit-image
 Shapes are signed-distance sculpts (smooth-blended ellipsoids) turned into quad
 meshes. Fur is a real Curves groom: every stored curve is one tuft guide, and a
 Geometry Nodes modifier multiplies it into clumped hairs, so it stays editable.
-Axes: -Y front (feet), +Y back (head), Z up. The model is about 27 units long.
+Axes: -Y front (feet), +Y back (head), Z up. The model is about 31 units long.
 """
 import math
 import sys
@@ -15,6 +15,7 @@ import sys
 import bpy
 import bmesh
 import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
 
@@ -74,8 +75,8 @@ class Frame:
         return (np.asarray(p, float) - self.c) @ self.R
 
 
-HEAD = Frame((0, 7.7, 12.7), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
-FOOT = {s: Frame((s * 6.4, -10.6, 5.7), rot("Z", s * 6) @ rot("Y", s * 15) @ rot("X", -13)) for s in (-1, 1)}
+HEAD = Frame((0, 8.5, 13.1), rot("Z", 20) @ rot("X", -17) @ rot("Y", 4))
+FOOT = {s: Frame((s * 6.2, -14.0, 5.6), rot("Z", s * 6) @ rot("Y", s * 15) @ rot("X", -13)) for s in (-1, 1)}
 HEART = Frame((0.0, -1.7, 9.75), rot("Z", 5) @ rot("X", -30))
 
 
@@ -107,17 +108,21 @@ def SUB(a, b, k):
 
 
 def head_local(q):
-    d = ell(q, (0, 0.2, 0.1), (6.35, 5.8, 5.0))
+    d = ell(q, (0, 0.7, 0.75), (5.45, 5.2, 4.35))                            # low, broad cranium
+    d = U(d, ell(q, (0, 4.0, -0.8), (5.0, 3.6, 3.8)), 1.6)                 # back of the skull runs into the neck
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 2.8, -1.9, -1.3), (3.4, 3.7, 3.1)), 1.4)     # cheeks
-    d = U(d, ell(q, (0, -4.6, -0.4), (3.3, 2.2, 2.3)), 1.4)                # muzzle dome
-    d = U(d, ell(q, (0, -4.7, 1.0), (1.6, 1.7, 1.15)), 1.1)                # nose bridge
+        d = U(d, ell(q, (s * 3.1, -1.2, -1.4), (3.45, 3.9, 2.9)), 1.5)     # full cheeks, widest below the eyes
+    d = U(d, ell(q, (0, -2.8, 1.1), (2.5, 3.0, 1.8)), 1.6)                 # forehead slopes down to the nose
     for s in (-1, 1):
-        d = U(d, ell(q, (s * 1.35, -5.75, -0.85), (1.70, 1.30, 1.35)), 0.95)    # whisker pads
-    return U(d, ell(q, (0, -4.6, -2.4), (2.6, 1.6, 1.3)), 0.8)          # chin
+        d = U(d, ell(q, (s * 2.7, -2.0, 1.9), (1.9, 1.7, 0.9)), 1.8)       # brow
+    d = U(d, ell(q, (0, -4.7, -0.6), (3.0, 2.5, 2.05)), 1.3)               # projecting muzzle
+    d = U(d, ell(q, (0, -4.9, 0.75), (1.35, 1.7, 1.0)), 1.0)                # nose bridge
+    for s in (-1, 1):
+        d = U(d, ell(q, (s * 1.35, -5.95, -1.0), (1.70, 1.35, 1.35)), 0.9)  # whisker pads
+    return U(d, ell(q, (0, -4.8, -2.4), (2.2, 1.6, 1.25)), 0.8)            # chin
 
 
-EYE_X, EYE_Z = 3.45, 1.1
+EYE_X, EYE_Z = 3.2, 1.05
 NOSE_Z = 0.95
 MOUTH_Z = -1.55
 
@@ -148,18 +153,25 @@ def mouth(q):
 def head_full(q):
     d = head_local(q)
     for s in (-1, 1):
-        d = SUB(d, ell(q, EYE_L[s] + (-s * 0.20, -0.35, 0), (1.30, 0.78, 1.10)), 0.75)   # soft socket
+        d = SUB(d, ell(q, EYE_L[s] + (-s * 0.15, -0.35, 0), (1.25, 0.66, 1.10)), 0.75)   # soft socket
         d = SUB(d, ell(q, EYE_L[s] + (0, 0.0, 0), (0.70, 0.62, 0.70)), 0.35)
     d = SUB(d, cap(q, MOUTH_L + (0, -0.05, 0.5), front(0, NOSE_Z - 1.0) + (0, -0.05, 0), 0.10, 0.10), 0.22)   # philtrum
     return SUB(d, mouth(q), 0.10)
 
 
+def f_trunk(p):
+    d = ell(p, (0, 0.2, 4.35), (7.7, 8.8, 4.55))                           # belly
+    d = U(d, ell(p, (0, -6.4, 4.0), (6.4, 5.6, 3.8)), 2.4)                 # hips
+    d = U(d, ell(p, (0, 6.6, 6.5), (7.1, 5.6, 5.3)), 2.4)                  # chest
+    return U(d, ell(p, (0, 8.4, 9.6), (6.2, 5.2, 4.9)), 2.2)               # neck
+
+
 def f_core(p):
-    d = ell(p, (0, 1.2, 4.35), (8.4, 7.4, 4.6))                            # belly
-    d = U(d, ell(p, (0, -3.9, 3.7), (6.3, 4.8, 3.6)), 1.8)                 # hips
-    d = U(d, ell(p, (0, 6.4, 6.3), (7.7, 5.4, 5.2)), 2.2)                  # chest
-    d = U(d, ell(p, (0, 7.6, 9.0), (6.5, 5.4, 4.8)), 2.0)                  # neck
-    d = U(d, ell(p, (-0.5, -7.6, 2.4), (3.0, 5.2, 2.2), rot("Z", -9)), 1.1)  # paddle tail
+    d = f_trunk(p)
+    for s in (-1, 1):
+        d = U(d, f_leg(s)(p), 2.0)
+        d = U(d, cap(p, (s * 4.6, 6.4, 7.4), (s * 5.7, 3.2, 7.0), 2.3, 1.7), 1.8)   # shoulder
+    d = U(d, ell(p, (-0.4, -11.6, 2.3), (2.9, 5.6, 2.1), rot("Z", -6)), 1.6)  # paddle tail
     d = np.maximum(d, -(p[..., 2] - 0.12))                                  # sits flat
     return U(d, head_full(HEAD.inv(p)), 1.9)
 
@@ -177,8 +189,8 @@ def f_leg(s):
         d = U(d, ell(q, (0, 0.4, -1.5), (2.1, 1.7, 2.35)), 1.4)
         for x, z in TOES:                                                  # soft bulge under each toe
             d = U(d, ell(q, (x, -0.55, z + 0.1), (0.72, 0.75, 0.8)), 0.45)
-        d = U(d, cap(p, F.to((0, 1.4, -1.6)), (s * 4.6, -4.2, 3.9), 1.95, 2.8), 1.0)
-        return U(d, ell(p, (s * 4.7, -4.2, 4.1), (2.8, 3.5, 2.9)), 1.0)
+        d = U(d, cap(p, F.to((0, 1.4, -1.6)), (s * 4.0, -7.2, 4.1), 2.0, 3.0), 1.3)
+        return U(d, ell(p, (s * 4.0, -7.0, 4.1), (3.0, 4.4, 3.2)), 1.6)
     return f
 
 
@@ -428,9 +440,7 @@ M_FUR = hair_mat()
 
 # ------------------------------------------------------------------ build shapes
 H = 0.17
-core = mesh_from_sdf("Body", f_core, (-9, -16, -0.4), (9, 15, 20), H, 16000, M_SKIN, C_BODY)
-LEGS = {s: mesh_from_sdf("Leg.L" if s < 0 else "Leg.R", f_leg(s), (s * 5.4 - 5.2, -14.5, -0.5), (s * 5.4 + 5.2, 1, 11),
-                         H, 4000, M_PAW, C_BODY) for s in (-1, 1)}
+core = mesh_from_sdf("Body", f_core, (-10.5, -19.5, -0.4), (10.5, 16, 20.5), H, 26000, M_SKIN, C_BODY)
 ARMS = {s: mesh_from_sdf("Arm.L" if s < 0 else "Arm.R", f_arm(s), (s * 5 - 4.6, -4.4, 3.8), (s * 5 + 4.6, 9, 13.5),
                          0.12, 8000, M_PAW, C_BODY) for s in (-1, 1)}
 pebble = mesh_from_sdf("Heart Pebble", f_heart, HEART.c - 4, HEART.c + 4, 0.12, 2400, M_STONE, C_FACE)
@@ -443,7 +453,7 @@ for s in (-1, 1):
     side = "L" if s < 0 else "R"
     nrm = np.array([s * 0.45, -0.88, 0.12])
     nrm /= np.linalg.norm(nrm)
-    c = EYE_L[s] - nrm * 0.58
+    c = EYE_L[s] - nrm * 0.44
     EYE_W[s] = HEAD.to(c)
     blob(f"Eye.{side}", HEAD.to(c), (0.65, 0.65, 0.65), M_EYE, seg=48)
     for tag, dx, dz, gr in (("Glint", -0.30, 0.34, 0.20), ("Glint small", 0.26, -0.28, 0.09)):
@@ -519,7 +529,7 @@ def nzv(P, scale, seed=0.0):
 
 def neck_height(P):
     face = 1 - smooth01(-5.5, -1.8, HEAD.inv(P)[:, 1])                       # cream reaches lower on the chin
-    return P[:, 2] - (12.1 - 0.22 * (P[:, 1] - 2.0) - 1.6 * face)
+    return P[:, 2] - (12.5 - 0.22 * (P[:, 1] - 2.8) - 1.3 * face)
 
 
 def headness(P, shift=0.0):
@@ -534,7 +544,9 @@ def core_colors(P, jitter=0.0):
     low = 1 - smooth01(0.2, 7.0, neck_height(P) + jitter)                           # tan ring above the neckline
     back = smooth01(-4.2, 1.0, q[:, 1])
     jaw = 0.85 * (1 - smooth01(-4.4, 0.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # golden lower cheeks
-    t = np.clip(low * (0.55 + 0.65 * back) + 0.42 * smooth01(0, 4, q[:, 1]), 0, 1)[:, None]
+    ring = 0.72 * (1 - smooth01(-4.0, -1.0, q[:, 2] + 0.5 * np.asarray(jitter)))   # chin, jaw and nape alike
+    t = np.maximum(low * (0.55 + 0.65 * back) + 0.42 * smooth01(1, 5, q[:, 1]), ring)
+    t = np.clip(t, 0, 1)[:, None]
     eye = np.min([np.linalg.norm((q - EYE_L[s]) * (0.85, 1, 1), axis=1) for s in (-1, 1)], axis=0)
     g = np.maximum(jaw, 0.42 * (1 - smooth01(0.65, 1.6, eye)))[:, None]
     root = (CREAM * (1 - g) + GOLD * g) * (1 - t) + TAN * t
@@ -705,7 +717,7 @@ def fur_object(name, P, N, pts, cols, radius, spread, clump):
     r.data.foreach_set("value", (np.broadcast_to(radius, n)[:, None] * prof).astype(np.float32).ravel())
     a = cu.attributes.new("col", "FLOAT_COLOR", "POINT")
     cols = cols * rng.uniform(0.88, 1.12, n)[:, None, None]
-    gold = (rng.random(n) < 0.16) & (cols[:, 0, 0] < 0.12)
+    gold = (rng.random(n) < 0.09) & (cols[:, 0, 0] < 0.12)
     cols[gold, 3:] = cols[gold, 3:] * 0.45 + lin("A8754F") * 0.55
     cols = np.clip(cols, 0, 0.97)
     a.data.foreach_set("color", np.concatenate([cols, np.ones((n, SEG, 1))], -1).astype(np.float32).ravel())
@@ -725,10 +737,25 @@ def fur_object(name, P, N, pts, cols, radius, spread, clump):
 D = 1.0 if FINAL else 0.7
 
 
+def foot_masks(P, N=None):
+    """How much each point is foot (velvet) and sole."""
+    foot, sole, up = np.zeros(len(P)), np.zeros(len(P)), np.zeros(P.shape)
+    for s in (-1, 1):
+        q = FOOT[s].inv(P)
+        f = (1 - smooth01(1.6, 4.2, q[:, 1])) * (1 - smooth01(0.1, 0.6, f_leg(s)(P)))
+        up += FOOT[s].dir((0, -0.15, 1.0)) * f[:, None]
+        foot = np.maximum(foot, f)
+        if N is not None:
+            sole = np.maximum(sole, smooth01(0.35, 0.75, -(N @ FOOT[s].R)[:, 1]) * f)
+    return foot, sole, up
+
+
 def core_skin(P):
     q = HEAD.inv(P)
     inside = 1 - smooth01(0.0, 0.10, ell(q, MOUTH_L + (0, 0.75, 0.05), (0.58, 0.82, 0.72)))   # dark mouth lining
     a, b = core_colors(P)
+    ft = foot_masks(P)[0][:, None]
+    a = a * (1 - ft) + PAW * 1.15 * ft
     h = headness(P)[:, None]
     return (a * 0.8 * (1 - h) + (b * 0.74 + 0.07) * h) * (1 - inside[:, None]) + lin("3E1713") * inside[:, None]
 
@@ -739,16 +766,20 @@ paint(core, core_skin)
 P, N = scatter(core, 88 * D)
 q, h = HEAD.inv(P), headness(P)
 nose_d = np.linalg.norm(P - NOSE_F.c, axis=1)
-keep = (rng.random(len(P)) < 0.33 + 0.67 * h) & (P[:, 2] > 0.35) & (f_heart(P) > 0.05)   # denser on the head
+foot, sole, foot_up = foot_masks(P, N)
+keep = (rng.random(len(P)) < 0.42 + 0.58 * np.maximum(h, foot)) & (P[:, 2] > 0.35) & (f_heart(P) > 0.05)   # denser on the head
 keep &= (f_nose(NOSE_F.inv(P)) > 0.10) & (mouth(q) > 0.0)
 for s in (-1, 1):
     keep &= np.linalg.norm(P - EYE_W[s], axis=1) > 0.67
-    keep &= (f_leg(s)(P) > -0.25) & (f_arm(s)(P) > -0.25)
+    keep &= f_arm(s)(P) > -0.25
+    qf = FOOT[s].inv(P)
+    keep &= np.min([ell(qf, (x, -1.2, z), (0.70, 1.4, 0.78)) for x, z in TOES], axis=0) > 0.0
 P, N, q, h, nose_d = P[keep], N[keep], q[keep], h[keep], nose_d[keep]
+foot, sole, foot_up = foot[keep], sole[keep], foot_up[keep]
 
 back = smooth01(3.5, 10.5, P[:, 1])
 flow_b = np.c_[0.22 * np.tanh(P[:, 0] / 3), -(1 - back) - 0.05, -0.15 - 1.1 * back]
-away = q - np.array([0, -5.6, NOSE_Z])
+away = q - np.array([0, -5.9, NOSE_Z])
 from_mouth = (q - MOUTH_L) * (1.2, 0.3, 0.6)
 mouth_d = np.linalg.norm(q - MOUTH_L, axis=1)
 away += from_mouth * (3.0 * (1 - smooth01(0.4, 1.9, mouth_d)))[:, None]
@@ -757,40 +788,23 @@ hb = smooth01(-0.5, 3.5, q[:, 1])[:, None]
 flow_h = HEAD.dir(away * (1 - hb) + np.array([0, 0.15, -1.0]) * hb)
 flow_h[:, 2] -= 0.35 * (1 - smooth01(-3, 1.5, q[:, 2]))                     # chin and cheeks hang down
 flow = flow_b * (1 - h[:, None]) + flow_h * h[:, None]
+flow = flow * (1 - foot[:, None]) + foot_up
 ruff = 1 - smooth01(-4.6, -0.4, q[:, 2])
 len_h = 0.26 + 0.50 * smooth01(1.3, 4.0, nose_d) + 0.95 * ruff * smooth01(2.5, 5.5, nose_d) + 0.35 * hb[:, 0]
 eye_d = np.min([np.linalg.norm(P - EYE_W[s], axis=1) for s in (-1, 1)], axis=0)
 len_h *= (0.45 + 0.55 * smooth01(0.8, 1.9, eye_d)) * (0.45 + 0.55 * smooth01(0.6, 1.6, mouth_d))
-length = (1.15 * (1 - h) + 1.15 * len_h * h) * rng.uniform(0.8, 1.2, len(P))
-pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + 0.42 * h, wander=0.22, curl=0.08)
+length = (1.15 * (1 - h) + 1.15 * len_h * h)
+length = (length * (1 - foot) + (0.30 * (1 - sole) + 0.15 * sole) * foot) * rng.uniform(0.8, 1.2, len(P))
+pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + 0.42 * h + 0.80 * sole, wander=0.22, curl=0.08)
 c0, c1 = core_colors(P, rng.normal(0, 0.95, len(P)))
 near = np.min([f_heart(P), f_arm(-1)(P), f_arm(1)(P)], axis=0)
 under = (1 - 0.58 * (1 - smooth01(0.0, 1.9, near)) * (1 - 0.6 * h))[:, None]
 c0, c1 = c0 * under, c1 * under
-amt = np.clip(rng.normal(0.46, 0.25, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
-fur_object("Fur Body + Head", P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h,
-           0.18 * (1 - h) + 0.16 * h, 0.90 * (1 - h) + 0.76 * h)
-
-# --- legs and feet
-for s, ob in LEGS.items():
-    paint(ob, lambda P: np.broadcast_to(PAW * 0.95, P.shape))
-    P, N = scatter(ob, 74 * D)
-    q = FOOT[s].inv(P)
-    footn = 1 - smooth01(1.6, 3.6, q[:, 1])                                 # 1 on the foot, 0 on the thigh
-    sole = smooth01(0.35, 0.75, -(N @ FOOT[s].R)[:, 1]) * footn
-    toes = np.min([ell(q, (x, -1.2, z), (0.70, 1.4, 0.78)) for x, z in TOES], axis=0)
-    keep = (f_core(P) > -0.25) & (toes > 0.0) & (P[:, 2] > 0.3)
-    P, N, footn, sole = P[keep], N[keep], footn[keep], sole[keep]
-    axis = FOOT[s].c - np.array([s * 4.5, -4.2, 4.0])
-    axis /= np.linalg.norm(axis)
-    w = footn[:, None]
-    flow = axis * (1 - w) + FOOT[s].dir((0, -0.15, 1.0)) * w
-    length = ((1.15 * (1 - footn) + 0.30 * footn) * (1 - sole) + 0.15 * sole) * rng.uniform(0.8, 1.2, len(P))
-    pts = make_tufts(P, N, flow, length, 0.22 + 0.80 * sole, wander=0.22, curl=0.15)
-    amt = np.clip(rng.normal(0.6, 0.25, len(P)), 0.1, 1) * (1 - 0.35 * sole)
-    fur_object(f"Fur {ob.name}", P, N, pts,
-               gradient(BROWN * (1 - w) + PAW * w, BROWN_TIP * (1 - w) + PAW_TIP * w, 0.35, amt),
-               0.021 - 0.004 * footn, 0.19 - 0.04 * footn, 0.88 * (1 - 0.35 * footn))
+w = foot[:, None]
+c0, c1 = c0 * (1 - w) + PAW * w, c1 * (1 - w) + PAW_TIP * w
+amt = np.clip(rng.normal(0.50, 0.17, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
+fur_object("Fur Body + Head", P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot,
+           0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot)
 
 # --- arms and paws
 FORE_TIP = lin("B4734A")                                                    # sunlit golden forearm tufts
@@ -856,9 +870,9 @@ def area_light(name, loc, power, size, color):
     C_STUDIO.objects.link(ob)
 
 
-area_light("Key softbox", (-30, -36, 68), 60000, 46, (1.0, 0.97, 0.94))
+area_light("Key softbox", (-30, -36, 68), 56000, 46, (1.0, 0.97, 0.94))
 area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
-area_light("Warm bounce", (6, -48, 3), 6000, 36, (1.0, 0.80, 0.63))
+area_light("Warm bounce", (6, -62, 24), 8500, 36, (1.0, 0.80, 0.63))
 area_light("Rim softbox", (30, 50, 52), 11000, 48, (1.0, 0.95, 0.9))
 
 cam = bpy.data.cameras.new("Hero Camera")
@@ -896,7 +910,13 @@ def aim(az, el, dist, target, lens=None, ortho=None, fstop=None):
         cam.dof.aperture_fstop = fstop
 
 
-CLOSE = {"face": (0.406, 0.856, 0.504, 0.903), "hands": (0.294, 0.769, 0.351, 0.678)}
+CLOSE = {"face": (HEAD.to((0, -3, -0.4)), 0.200, 0.178), "hands": (HEART.c, 0.210, 0.146)}
+
+
+def border(point, w, h):
+    bpy.context.view_layer.update()
+    c = world_to_camera_view(scene, camo, Vector(point))
+    return c.x - w, c.x + w, c.y - h, c.y + h
 
 
 def setup(view):
@@ -904,16 +924,16 @@ def setup(view):
     rd = scene.render
     rd.use_border = rd.use_crop_to_border = view in CLOSE
     if view in CLOSE:                                                     # zoomed part of the hero shot
-        aim(33, 11, 74, (0.0, -0.6, 8.2), lens=84, fstop=0.42)
-        rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = CLOSE[view]
+        aim(33, 11, 80, (0.0, -1.6, 8.2), lens=84, fstop=0.42)
+        rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = border(*CLOSE[view])
         size, cy.samples = (1800, 1500), (48 if FINAL else 20)
     elif view == "hero":
-        aim(33, 11, 74, (0.0, -0.6, 8.2), lens=84, fstop=0.42)
+        aim(33, 11, 80, (0.0, -1.6, 8.2), lens=84, fstop=0.42)
         size, cy.samples = ((1440, 1200), 48) if FINAL else ((800, 667), 16)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
         backdrop.rotation_euler.z = math.radians(az - 30)
-        aim(az, el, 120, (0, -0.5, 9), ortho=33)
+        aim(az, el, 120, (0, -1.6, 9), ortho=35)
         size, cy.samples = ((640, 640), 32) if FINAL else ((420, 420), 12)
     scene.render.resolution_x, scene.render.resolution_y = size
 
@@ -926,9 +946,9 @@ for view in WANT:
 if FINAL:
     setup("hero")
     scene.render.filepath = "//otter_render.png"
-    # show real miniature size: the 27-unit model reads as 20 mm in Blender
+    # show real miniature size: the 31-unit model reads as 20 mm in Blender
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.length_unit = "MILLIMETERS"
-    scene.unit_settings.scale_length = 0.020 / 27.0
+    scene.unit_settings.scale_length = 0.020 / 31.0
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/otter.blend", compress=True)
