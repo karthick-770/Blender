@@ -12,11 +12,13 @@ V,F,C,G=[],[],[],[]; n0=0; NAME=""
 def add(v,f,c):
     global n0
     V.append(v); F.append(f+n0); C.append(c); G.append(np.full(len(v),NAME=="Body" or NAME.startswith("Fur"))); n0+=len(v)
+EAR={n:np.mean([D.objects[n].matrix_world@v.co for v in D.objects[n].data.vertices],0) for n in ("Ear.L","Ear.R")}; AXIS=EAR["Ear.R"]-EAR["Ear.L"]; AXIS/=np.linalg.norm(AXIS)
 SKIP=("Backdrop","Mouth","Glint")
 for o in D.objects:
     if o.type=="MESH" and not o.name.startswith(SKIP):
         NAME=o.name; me=o.data.copy(); me.transform(o.matrix_world); bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm,faces=bm.faces); bm.to_mesh(me)
         v=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get("co",v); v=v.reshape(-1,3)
+        if o.name in EAR: v=(v+AXIS*(.36 if o.name=="Ear.L" else -.36)).astype(np.float32)             # no fur around them here: sink them in so they cannot snap off
         f=np.empty(len(me.polygons)*3,np.int32); me.polygons.foreach_get("vertices",f); a=me.color_attributes.get("col")
         if a: c=np.empty(len(v)*4,np.float32); a.data.foreach_get("color",c); c=c.reshape(-1,4)[:,:3]
         else: c=np.tile(np.array(me.materials[0].diffuse_color)[:3],(len(v),1))
