@@ -36,7 +36,8 @@ def lin(h):
 CREAM, CREAM_TIP = lin("E3A780"), lin("FFE8D8")
 GOLD, GOLD_TIP = lin("AE6C42"), lin("F4C29A")                               # shaded parts of the face
 TAN, TAN_TIP = lin("85492B"), lin("DDA274")
-BROWN, BROWN_TIP = lin("27150D"), lin("74452D")
+BROWN, BROWN_TIP = lin("26140D"), lin("6A3E2C")
+LOCK_TIP, ARM_TIP = lin("B47656"), lin("D3976E")                            # sunlit ends of the long locks
 PAW, PAW_TIP = lin("331D15"), lin("5C3B2B")
 
 
@@ -75,7 +76,7 @@ class Frame:
         return (np.asarray(p, float) - self.c) @ self.R
 
 
-HEAD = Frame((0, 7.1, 14.0), rot("Z", 7) @ rot("X", -17) @ rot("Y", 2))
+HEAD = Frame((0, 7.1, 14.0), rot("Z", 10) @ rot("X", -17) @ rot("Y", 2))
 FOOT = {s: Frame((s * 6.2, -13.5, 6.6), rot("Z", s * 6) @ rot("Y", s * 19) @ rot("X", 18)) for s in (-1, 1)}
 HEART = Frame((0.0, -2.35, 10.35), rot("Z", 5) @ rot("X", -38))
 HEART_S = 0.98
@@ -243,7 +244,7 @@ def f_arm(s):
         d = U(cap(p, shoulder, ELBOW[s], 2.0, 1.8), cap(p, ELBOW[s], h + (s * 0.4, 0.3, -0.1), 1.8, 1.55), 0.8)
         d = U(d, ell(p, h, (1.75, 1.55, 1.70)), 0.8)
         g = fingers(s, p)
-        return U(d, U(U(g[0], g[1], 0.10), U(g[2], g[3], 0.10), 0.10), 0.22)
+        return U(d, U(U(g[0], g[1], 0.05), U(g[2], g[3], 0.05), 0.05), 0.20)
     return f
 
 
@@ -543,6 +544,7 @@ def hair_mat():
     h.inputs["Roughness"].default_value = 0.42
     h.inputs["Radial Roughness"].default_value = 0.55
     h.inputs["Random Roughness"].default_value = 0.2
+    h.inputs["IOR"].default_value = 1.38                                    # less grey shine on dark fur in the shade
     a = N.new("ShaderNodeAttribute")
     a.attribute_name = "col"
     L.new(a.outputs["Color"], h.inputs["Color"])
@@ -552,8 +554,8 @@ def hair_mat():
 
 
 M_SKIN = surface_mat("Skin under fur", attr="col", rough=0.85, spec=0.1)
-M_PAW = surface_mat("Paw skin", attr="col", rough=0.8, spec=0.18, bumps=[("noise", 5, 0.10), ("noise", 14, 0.05)])
-M_PAD = surface_mat("Toe pads", lin("634335"), rough=0.5, spec=0.35, bumps=[("noise", 9, 0.03)], mottled=0.12, sss=0.05)
+M_PAW = surface_mat("Paw skin", attr="col", rough=0.62, spec=0.28, bumps=[("noise", 2.6, 0.22), ("noise", 7, 0.10), ("noise", 18, 0.04)])
+M_PAD = surface_mat("Toe pads", lin("5B4034"), rough=0.5, spec=0.35, bumps=[("noise", 9, 0.03)], mottled=0.12, sss=0.05)
 M_NOSE = surface_mat("Nose", attr="col", rough=0.62, spec=0.28, bumps=[("pits", 4.6, 0.07), ("noise", 6, 0.07), ("noise", 16, 0.035)])
 M_EYE = surface_mat("Eye", lin("050302"), rough=0.03, spec=0.35)
 M_GLINT = surface_mat("Eye glint", np.array([0.95, 0.95, 0.95]), rough=0.2)
@@ -620,14 +622,14 @@ blob("Tongue", HEAD.to(MOUTH_L + (0, 0.42, -0.27)), (0.29, 0.42, 0.17), M_TONGUE
 for s in (-1, 1):
     base = march(lambda q: f_core(HEAD.to(q)), (s * 12, 2.4, -0.1), (-s, 0, 0))
     EAR_W[s] = HEAD.to(base)
-    fr = Frame(HEAD.to(base + (s * 0.66, 0, 0)), HEAD.R @ rot("Z", s * 38) @ rot("Y", s * 8))
+    fr = Frame(HEAD.to(base + (s * 0.80, 0, 0)), HEAD.R @ rot("Z", s * 38) @ rot("Y", s * 8))
     mesh_from_sdf("Ear.L" if s < 0 else "Ear.R", (lambda q, s=s: f_ear(q * np.array([s, 1, 1]))),
                   (-2, -1.6, -2), (2, 1.6, 2), 0.07, 1600, M_EAR, C_FACE, frame=Frame(fr.c + HEAD.dir((s * 0.06, 0, 0.12)), fr.R))
 
 for s in (-1, 1):
     for i, (x, z) in enumerate(TOES):
         y = march(lambda p: f_leg(s)(FOOT[s].to(p)), (x, -8, z), (0, 1, 0))[1]
-        r = 0.66 if abs(x) < 1 else 0.6
+        r = 0.60 if abs(x) < 1 else 0.54
         blob(f"Toe.{'L' if s < 0 else 'R'}.{i + 1}", FOOT[s].to((x, y + 0.2, z)), (r, 0.45, r * 1.12), M_PAD, FOOT[s].R)
 
 
@@ -669,8 +671,8 @@ def nzv(P, scale, seed=0.0):
 
 CROWN = 18.9
 RAMP = (0.0, 0.34, 0.66, 1.0)                                              # cream, gold, rust, brown: sampled from the reference
-RAMP_TIP = np.stack([lin("FFE4CC"), lin("F0B585"), lin("B87243"), BROWN_TIP])
-RAMP_ROOT = np.stack([CREAM, lin("B06A3C"), lin("64351B"), BROWN])
+RAMP_TIP = np.stack([lin("FFDFD0") * 0.95, lin("EDB28C"), lin("A8674A"), BROWN_TIP])
+RAMP_ROOT = np.stack([CREAM, lin("B06F4C"), lin("5A3222"), BROWN])
 
 
 def coat(P, shift=0.0):
@@ -705,7 +707,7 @@ def cavity(P, N, amount):
     ao = np.ones(len(P))
     for h, w in ((0.35, 0.40), (0.9, 0.35), (1.8, 0.25)):
         ao -= w * (1 - np.clip(everything(P + N * h) / h, 0, 1))
-    s = 1 - amount * (1 - np.clip(ao, 0, 1))
+    s = np.maximum(1 - amount * (1 - np.clip(ao, 0, 1)), 0.34)              # never so dark that only grey shine is left
     return np.stack([s, s ** 1.16, s ** 1.32], -1)
 
 
@@ -728,7 +730,7 @@ def core_colors(P, jitter=0.0):
     u = coat(P, jitter)
     root, tip = ramp(RAMP_ROOT, u + 0.16), ramp(RAMP_TIP, u - 0.10)        # light tips over darker roots
     eye = np.min([np.linalg.norm((q - EYE_L[s]) * (0.85, 1, 1), axis=1) for s in (-1, 1)], axis=0)
-    g = np.maximum(0.22 * (1 - smooth01(-4.6, -1.8, q[:, 2])), 0.05 * (1 - smooth01(0.65, 1.6, eye)))
+    g = np.maximum(0.55 * (1 - smooth01(-4.8, -0.6, q[:, 2])), 0.05 * (1 - smooth01(0.65, 1.6, eye)))
     g = (g * (1 - smooth01(0.0, 0.4, u)))[:, None]
     var = 1 + 0.18 * nz(P, 0.5, 9.0)[:, None] * smooth01(0.5, 1.0, u)[:, None]
     ln = (0.85 * groove(q))[:, None]
@@ -777,7 +779,7 @@ def scatter(ob, density):
 SEG = 6
 
 
-def make_tufts(P, N, flow, length, lift, wander=0.25, curl=0.0):
+def make_tufts(P, N, flow, length, lift, wander=0.25, curl=0.0, wave=0.0):
     T = flow + nzv(P, 0.55, 5.0) * wander + rng.normal(0, 0.10, P.shape)
     T -= N * (T * N).sum(1)[:, None]
     T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
@@ -788,7 +790,8 @@ def make_tufts(P, N, flow, length, lift, wander=0.25, curl=0.0):
     # leaves the skin at an angle, bends to lie along the body, tip flicks up
     pts = P[:, None] + T[:, None] * L * t + N[:, None] * L * lift * (1.9 * t - 1.45 * t ** 2 + 0.25 * t ** 3)
     side = (rng.normal(0, 1, len(P)) * curl)[:, None, None]
-    return pts + B[:, None] * L * side * t ** 2
+    ph = rng.uniform(0, 2 * np.pi, len(P))[:, None, None]
+    return pts + B[:, None] * L * (side * t ** 2 + wave * t * np.sin(6.0 * t + ph))
 
 
 def gradient(root, tip, start, amount):
@@ -1012,8 +1015,9 @@ ruff = (1 - smooth01(-4.6, -0.4, q[:, 2])) * (1 - 0.85 * smooth01(-2.5, 1.5, q[:
 len_h = 0.26 + 0.50 * smooth01(1.3, 4.0, nose_d) + 0.95 * ruff * smooth01(2.5, 5.5, nose_d) + 0.24 * hb[:, 0]
 eye_d = np.min([np.linalg.norm(P - EYE_W[s], axis=1) for s in (-1, 1)], axis=0)
 len_h *= (0.45 + 0.55 * smooth01(0.8, 1.9, eye_d)) * (0.45 + 0.55 * smooth01(0.6, 1.6, mouth_d)) * (1 - 0.6 * groove(q))
-length = (1.15 * (1 - h) + 1.15 * len_h * h)
-length = (length * (1 - foot) + (0.30 * (1 - sole) + 0.15 * sole) * foot) * rng.uniform(0.8, 1.2, len(P))
+fringe = np.exp(-((coat(P) - 0.55) / 0.28) ** 2) * h                         # golden collar hangs over the brown
+length = (1.0 * (1 - h) + 1.15 * len_h * (1 + 0.55 * fringe) * h)
+length = (length * (1 - foot) + (0.42 * (1 - sole) + 0.15 * sole) * foot) * rng.uniform(0.8, 1.2, len(P))
 nape = hb[:, 0] * (1 - smooth01(-3.5, 1.5, q[:, 2]))                        # lies as flat as the back fur
 pts = make_tufts(P, N, flow, length, 0.21 * (1 - h) + (0.42 - 0.21 * nape) * h + 0.80 * sole, wander=0.22, curl=0.08)
 c0, c1 = core_colors(P, rng.normal(0, 0.70, len(P)))
@@ -1021,21 +1025,56 @@ near = np.min([f_heart(P), f_arm(-1)(P), f_arm(1)(P)], axis=0)
 under = (1 - 0.30 * (1 - smooth01(0.0, 1.9, near)) * (1 - 0.6 * h))[:, None] * cavity(P, N, 0.95)
 c0, c1 = c0 * under, c1 * under
 w = foot[:, None]
-c0, c1 = c0 * (1 - w) + PAW * w, c1 * (1 - w) + PAW_TIP * w
-amt = np.clip(rng.normal(0.50, 0.17, len(P)), 0.1, 1.0) * (1 - h) + 0.8 * h
+c0, c1 = c0 * (1 - w) + PAW * w, c1 * (1 - w) + (PAW_TIP * sole[:, None] + lin("94694C") * (1 - sole[:, None])) * w
+amt = np.clip(rng.normal(0.36, 0.16, len(P)), 0.05, 1.0) * (1 - h) + 0.8 * h
 lock = h * np.maximum(hb[:, 0], smooth01(-0.1, 0.35, coat(P)))
 fur_by_color(P, N, pts, gradient(c0, c1, 0.45, amt), 0.021 * (1 - h) + 0.0145 * h - 0.004 * foot + 0.004 * lock,
-             0.18 * (1 - h) + 0.16 * h - 0.03 * foot, 0.90 * (1 - h) + 0.76 * h - 0.30 * foot + 0.15 * lock)
+             0.18 * (1 - h) + 0.17 * h - 0.03 * foot, 0.90 * (1 - h) + 0.82 * h - 0.30 * foot + 0.12 * lock)
+
+# --- long wavy locks lying over the soft undercoat, golden at the ends
+P, N = scatter(core, 17 * D)
+h, (foot, sole, foot_up) = headness(P), foot_masks(P, N)
+keep = (h < 0.45) & (rng.random(len(P)) > 1.4 * foot) & (P[:, 2] > 0.7) & (f_heart(P) > 0.35) & (f_arm(-1)(P) > 0.25) & (f_arm(1)(P) > 0.25)
+P, N, foot = P[keep], N[keep], foot[keep]
+back = smooth01(3.5, 10.5, P[:, 1])
+flow = np.c_[0.40 * np.tanh(P[:, 0] / 3), -(1 - back) - 0.05, -0.15 - 1.1 * back]
+flow += nzv(P, 0.22, 21.0) * 0.55                                           # broad swirls, so it never looks combed
+pts = make_tufts(P, N, flow, rng.uniform(1.15, 1.9, len(P)) * (1 - 0.6 * foot) * (0.65 + 0.35 * smooth01(-12, -8, P[:, 1])), 0.21,
+                 wander=0.32, curl=0.10, wave=0.05)
+c0, c1 = core_colors(P)
+shade = cavity(P, N, 0.9)
+glow = rng.uniform(0.25, 0.95, len(P))[:, None]
+fur_object("Fur Locks", P, N, pts, gradient(c0 * 1.1 * shade, (c1 * (1 - glow) + LOCK_TIP * glow) * shade, 0.48, np.full(len(P), 0.95)),
+           0.021, 0.12, 0.94)
+
+# --- streaky tufts over the back and sides of the head, longest at the collar
+P, N = scatter(core, 26 * D)
+q, h = HEAD.inv(P), headness(P)
+rear = smooth01(-2.6, 0.6, q[:, 1])
+keep = (h > 0.30) & (rng.random(len(P)) < rear) & (f_arm(-1)(P) > 0.25) & (f_arm(1)(P) > 0.25)
+for e in EYE_W.values():
+    keep &= np.linalg.norm(P - e, axis=1) > 2.1
+for e in EAR_W.values():
+    keep &= np.linalg.norm(P - e, axis=1) > 1.0
+P, N, q, rear = P[keep], N[keep], q[keep], rear[keep][:, None]
+away = q - np.array([0, -5.3, NOSE_Z])
+flow = HEAD.dir(away / np.linalg.norm(away, axis=1)[:, None] * (1 - rear) + np.array([0, 0.15, -1.0]) * rear)
+u = coat(P)
+size = rng.uniform(0.75, 1.15, len(P)) * (1 + 0.55 * np.exp(-((u - 0.55) / 0.30) ** 2))
+pts = make_tufts(P, N, flow, size, 0.26, wander=0.30, curl=0.10, wave=0.03)
+c0, c1 = core_colors(P, rng.normal(0, 0.6, len(P)))
+shade = cavity(P, N, 0.9)
+fur_object("Fur Head Locks", P, N, pts, gradient(c0 * 0.80 * shade, np.minimum(c1 * 1.08, 0.95) * shade, 0.22, np.full(len(P), 0.95)), 0.017, 0.10, 0.92)
 
 # --- arms and paws
 FORE_TIP = lin("B4734A")                                                    # sunlit golden forearm tufts
 for s, ob in ARMS.items():
-    paint(ob, lambda P: PAW * (0.95 - 0.45 * crease(s, P)[:, None]) * cavity(P, outward(f_arm(s), P), 0.75))
+    paint(ob, lambda P: PAW * (1.35 - 0.75 * crease(s, P)[:, None]) * cavity(P, outward(f_arm(s), P), 0.75))
     P, N = scatter(ob, 135 * D)
     keep = (f_core(P) > -0.25) & (f_heart(P) > 0.05)
     P, N = P[keep], N[keep]
     paw = 1 - smooth01(1.6, 3.6, np.linalg.norm(P - (HAND[s] + HEART.dir((-s * 0.5, -0.5, 0))), axis=1))
-    keep = rng.random(len(P)) < 0.58 + 0.42 * paw                           # dense velvet on the paw
+    keep = rng.random(len(P)) < 0.62 * (1 - paw) ** 0.6 + 0.05              # bare creased skin on the fingers
     P, N, paw = P[keep], N[keep], paw[keep]
     up_arm = smooth01(1.5, 4.0, P[:, 1])[:, None]
     flow = (HAND[s] - ELBOW[s]) * (1 - up_arm) + np.array([s * 0.5, -3.0, -1.2]) * up_arm
@@ -1049,13 +1088,24 @@ for s, ob in ARMS.items():
     fur_object(f"Fur {ob.name}", P, N, pts,
                gradient((BROWN * (1 - w) + PAW * w) * shade, (tip * (1 - w) + PAW_TIP * w) * shade, 0.32, amt),
                0.021 - 0.007 * paw, 0.19 - 0.07 * paw, 0.88 - 0.3 * paw)
+    P, N = scatter(ob, 22 * D)                                              # golden locks on the forearm
+    paw = 1 - smooth01(1.5, 2.9, np.linalg.norm(P - (HAND[s] + HEART.dir((-s * 0.5, -0.5, 0))), axis=1))
+    keep = (f_core(P) > 0.0) & (f_heart(P) > 0.4) & (paw < 0.75)
+    P, N, paw = P[keep], N[keep], paw[keep]
+    up_arm = smooth01(1.5, 4.0, P[:, 1])[:, None]
+    flow = (HAND[s] - ELBOW[s]) * (1 - up_arm) + np.array([s * 0.5, -3.0, -1.2]) * up_arm
+    flow /= np.linalg.norm(flow, axis=1)[:, None]
+    pts = make_tufts(P, N, flow, rng.uniform(0.8, 1.35, len(P)) * (1 - 0.6 * paw), 0.28, wander=0.40, curl=0.14, wave=0.05)
+    glow, shade = rng.uniform(0.35, 1.0, len(P))[:, None], cavity(P, N, 0.75)
+    fur_object(f"Fur Locks {ob.name}", P, N, pts,
+               gradient(BROWN * 1.3 * shade, (BROWN_TIP * (1 - glow) + ARM_TIP * glow) * shade, 0.40, np.full(len(P), 0.95)), 0.017, 0.10, 0.92)
 
 # ------------------------------------------------------------------ studio
 M_BG = surface_mat("Backdrop", lin("DED1C9"), rough=0.95, spec=0.05)
 bg_n, bg_l = M_BG.node_tree.nodes, M_BG.node_tree.links                   # darker near the lights, lighter far back = even tone
 crd, dot, rng_n, mixc = (bg_n.new(t) for t in ("ShaderNodeTexCoord", "ShaderNodeVectorMath", "ShaderNodeMapRange", "ShaderNodeMix"))
 mixc.data_type, dot.operation = "RGBA", "DOT_PRODUCT"
-mixc.inputs[6].default_value, mixc.inputs[7].default_value = (*(lin("F6EAE3") * 0.33), 1), (*(lin("F6EAE3") * 0.59), 1)
+mixc.inputs[6].default_value, mixc.inputs[7].default_value = (*(lin("F8EAE1") * 0.39), 1), (*(lin("F8EAE1") * 0.66), 1)
 dot.inputs[1].default_value = (-math.sin(math.radians(30)), math.cos(math.radians(30)), 0)
 rng_n.inputs["From Min"].default_value, rng_n.inputs["From Max"].default_value = 0, 55
 bg_l.new(crd.outputs["Object"], dot.inputs[0])
@@ -1089,9 +1139,10 @@ def area_light(name, loc, power, size, color):
     ob.location = loc
     ob.rotation_euler = (Vector((0, 0, 8)) - ob.location).to_track_quat("-Z", "Y").to_euler()
     C_STUDIO.objects.link(ob)
+    return ob
 
 
-area_light("Key softbox", (-30, -36, 68), 56000, 32, (1.0, 0.97, 0.94))
+KEY = area_light("Key softbox", (-30, -36, 68), 56000, 32, (1.0, 0.97, 0.94))
 area_light("Fill softbox", (60, -40, 28), 5500, 50, (1.0, 0.92, 0.86))
 area_light("Warm bounce", (6, -62, 24), 10500, 36, (1.0, 0.80, 0.63))
 area_light("Rim softbox", (30, 50, 52), 10000, 48, (1.0, 0.87, 0.74))
@@ -1135,7 +1186,7 @@ def aim(az, el, dist, target, lens=None, ortho=None, fstop=None):
         cam.dof.aperture_fstop = fstop
 
 
-CLOSE = {"face": (HEAD.to((0, -3, -0.4)), 0.200, 0.178), "hands": (HEART.c, 0.210, 0.146)}
+CLOSE = {"face": (HEAD.to((0, -3, -0.4)), 0.224, 0.199), "hands": (HEART.c, 0.235, 0.163)}
 
 
 def border(point, w, h):
@@ -1146,17 +1197,19 @@ def border(point, w, h):
 
 def setup(view):
     backdrop.rotation_euler.z = 0
-    FILL.energy = {"back": 15000, "right": 7000, "left": 7000}.get(view, 0)
+    backdrop.is_shadow_catcher = scene.render.film_transparent = view not in ("hero", "face", "hands")   # side views: clean cut-outs
+    FILL.energy = {"back": 11000, "right": 7000, "left": 7000}.get(view, 0)
     FILL_OB.hide_render = FILL_OB.hide_viewport = FILL.energy == 0
+    KEY.data.size = 32 if view in ("hero", "face", "hands") else 75           # softer floor shadow in the turnaround pictures
     rd = scene.render
     rd.use_border = rd.use_crop_to_border = view in CLOSE
     if view in CLOSE:                                                     # zoomed part of the hero shot
-        aim(23, 11, 74, (0.0, -1.9, 8.7), lens=84, fstop=0.42)
+        aim(23, 11, 74, (-0.5, -1.9, 8.8), lens=89, fstop=0.42)
         rd.resolution_x, rd.resolution_y = 1800, 1500                     # before measuring where the crop goes
         rd.border_min_x, rd.border_max_x, rd.border_min_y, rd.border_max_y = border(*CLOSE[view])
         size, cy.samples = (1800, 1500), (48 if FINAL else 20)
     elif view == "hero":
-        aim(23, 11, 74, (0.0, -1.9, 8.7), lens=84, fstop=0.42)
+        aim(23, 11, 74, (-0.5, -1.9, 8.8), lens=89, fstop=0.42)
         size, cy.samples = ((1440, 1200), 48) if FINAL else ((800, 667), 16)
     else:
         az, el = {"front": (0, 4), "right": (90, 4), "back": (180, 4), "left": (-90, 4), "top": (0, 89.9)}[view]
@@ -1165,7 +1218,7 @@ def setup(view):
         a = math.radians(az)
         FILL_OB.location = (62 * math.sin(a), -62 * math.cos(a), 34)
         FILL_OB.rotation_euler = (Vector((0, 0, 9)) - FILL_OB.location).to_track_quat("-Z", "Y").to_euler()
-        size, cy.samples = ((640, 640), 32) if FINAL else ((420, 420), 12)
+        size, cy.samples = ((640, 640), 64) if FINAL else ((420, 420), 12)
     scene.render.resolution_x, scene.render.resolution_y = size
 
 
